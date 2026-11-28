@@ -1,7 +1,7 @@
 const SHEET_NAME = "Registrations";
-const HEADERS = ["Name", "Phone", "Age", "Town", "Email", "Timestamp"];
-const REGISTRATION_HEADERS = ["Registration Code", "Registration Date (Beirut)"];
-const REGISTRATION_COLUMN = HEADERS.length + 1;
+const CODE_HEADER = "Registration Code";
+const HEADERS = ["Name", "Phone", "Age", "Town", "Email", "Timestamp", CODE_HEADER];
+const CODE_COLUMN = HEADERS.length;
 const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
 const MAX_LENGTH = 254;
 const REGISTRATION_TIME_ZONE = "Asia/Beirut";
@@ -37,7 +37,7 @@ function doPost(e) {
       const timestamp = new Date();
       const today = registrationDay(timestamp);
 
-      if (entries.some((entry) => entry.phone === phone && entry.day === today)) {
+      if (entries.some((entry) => entry.phone === phone && registrationDay(entry.timestamp) === today)) {
         return jsonResponse({
           ok: false,
           code: "DUPLICATE_PHONE",
@@ -54,7 +54,6 @@ function doPost(e) {
         asText(params.email),
         timestamp,
         registrationCode,
-        asText(today),
       ]);
       return jsonResponse({ ok: true, registrationCode });
     });
@@ -80,22 +79,17 @@ function withRegistrationLock(operation) {
 
 function prepareRegistrationHistory(sheet) {
   const lastRow = sheet.getLastRow();
-  const columnCount = HEADERS.length + REGISTRATION_HEADERS.length;
-  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, columnCount).getValues();
+  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, HEADERS.length).getValues();
+  const needsCodeHeader = headers[CODE_COLUMN - 1] !== CODE_HEADER;
+  if (needsCodeHeader && !sheet.getRange(1, CODE_COLUMN, lastRow).isBlank()) {
+    throw new Error(`Column ${CODE_COLUMN} must be blank or headed "${CODE_HEADER}".`);
+  }
 
-  REGISTRATION_HEADERS.forEach((header, index) => {
-    const column = REGISTRATION_COLUMN + index;
-    if (headers[column - 1] === header) return;
-    if (!sheet.getRange(1, column, lastRow).isBlank()) {
-      throw new Error(`Column ${column} must be blank or headed "${header}".`);
-    }
-  });
-
-  const entries = rows.map(([, savedPhone, , , , timestamp, code, savedDay]) => {
-    const dayText = String(savedDay).replace(/^'/, "");
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(dayText) ? dayText : registrationDay(timestamp);
-    return { phone: normalizePhone(savedPhone), code, day, savedDay };
-  });
+  const entries = rows.map(([, savedPhone, , , , timestamp, code]) => ({
+    phone: normalizePhone(savedPhone),
+    timestamp,
+    code,
+  }));
 
   // Load existing assignments before filling gaps, even when the sheet has been sorted.
   const codesByPhone = new Map();
@@ -112,17 +106,15 @@ function prepareRegistrationHistory(sheet) {
   });
 
   let needsBackfill = false;
-  const backfill = entries.map(({ phone, code, day, savedDay }) => {
+  const backfill = entries.map(({ phone, code }) => {
     const registrationCode = code || (phone ? getOrCreateCode(phone, codesByPhone, phonesByCode) : "");
-    if (registrationCode !== code || (day && !savedDay)) needsBackfill = true;
-    return [registrationCode, day ? asText(day) : savedDay];
+    if (registrationCode !== code) needsBackfill = true;
+    return [registrationCode];
   });
 
-  if (REGISTRATION_HEADERS.some((header, index) => headers[REGISTRATION_COLUMN + index - 1] !== header)) {
-    sheet.getRange(1, REGISTRATION_COLUMN, 1, REGISTRATION_HEADERS.length).setValues([REGISTRATION_HEADERS]);
-  }
+  if (needsCodeHeader) sheet.getRange(1, CODE_COLUMN).setValue(CODE_HEADER);
   if (needsBackfill) {
-    sheet.getRange(2, REGISTRATION_COLUMN, backfill.length, REGISTRATION_HEADERS.length).setValues(backfill);
+    sheet.getRange(2, CODE_COLUMN, backfill.length).setValues(backfill);
   }
 
   return { entries, codesByPhone, phonesByCode };
@@ -178,10 +170,9 @@ function getSheet() {
   const spreadsheet = spreadsheetId ? SpreadsheetApp.openById(spreadsheetId) : SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error("Run configureRegistrationSheet from the Apps Script editor.");
   const sheet = spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
-  const columnCount = HEADERS.length + REGISTRATION_HEADERS.length;
   const maxColumns = sheet.getMaxColumns();
-  if (maxColumns < columnCount) sheet.insertColumnsAfter(maxColumns, columnCount - maxColumns);
-  if (sheet.getLastRow() === 0) sheet.appendRow([...HEADERS, ...REGISTRATION_HEADERS]);
+  if (maxColumns < HEADERS.length) sheet.insertColumnsAfter(maxColumns, HEADERS.length - maxColumns);
+  if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
   return sheet;
 }
 
