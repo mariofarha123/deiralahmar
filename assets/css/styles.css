@@ -774,6 +774,14 @@ input:is(:autofill, :-webkit-autofill) {
   color: var(--muted);
 }
 
+.confirmation .registration-code strong {
+  display: block;
+  color: var(--gold);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
 .confirmation .instagram-link {
   margin-top: 0.9rem;
   padding-inline: clamp(0.65rem, 3vw, 1rem);

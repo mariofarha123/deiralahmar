@@ -428,6 +428,7 @@ function initViewportReveals(blizzardTargets = []) {
 
 function initRegistrationForm(form) {
   const confirmation = document.getElementById("confirmation");
+  const codeMessage = document.getElementById("registration-code");
   const section = form.closest("#register");
   const hero = document.querySelector(".hero");
   const message = document.getElementById("form-message");
@@ -477,12 +478,16 @@ function initRegistrationForm(form) {
     };
   }
 
-  function showConfirmation() {
+  function showConfirmation(registrationCode) {
     if (!confirmation.hidden) return;
 
     form.reset();
     townSelect.setValue("");
     toggleOtherTown("");
+    if (registrationCode) {
+      codeMessage.querySelector("strong").textContent = registrationCode;
+      codeMessage.hidden = false;
+    }
     form.hidden = true;
     confirmation.hidden = false;
     hero.hidden = true;
@@ -522,8 +527,8 @@ function initRegistrationForm(form) {
         email: data.email,
       };
 
-      await saveRegistration(registration);
-      showConfirmation();
+      const { registrationCode } = await saveRegistration(registration);
+      showConfirmation(registrationCode);
     } catch (error) {
       if (error.code === "DUPLICATE_PHONE" || error.code === "INVALID_PHONE") {
         setError(form.elements.phone, error.message);
@@ -680,4 +685,5 @@ async function saveRegistration(registration) {
     error.code = result.code;
     throw error;
   }
+  return result;
 }
