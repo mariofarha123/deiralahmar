@@ -6,6 +6,7 @@ const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
 const MAX_LENGTH = 254;
 const REGISTRATION_TIME_ZONE = "Asia/Beirut";
 const SPREADSHEET_ID_PROPERTY = "REGISTRATION_SPREADSHEET_ID";
+const NEXT_CODE_NUMBER_PROPERTY = "NEXT_REGISTRATION_CODE_NUMBER";
 
 function configureRegistrationSheet() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
@@ -123,12 +124,18 @@ function prepareRegistrationHistory(sheet) {
 function getOrCreateCode(phone, codesByPhone, phonesByCode) {
   if (codesByPhone.has(phone)) return codesByPhone.get(phone);
 
+  const properties = PropertiesService.getScriptProperties();
+  let nextNumber = BigInt(properties.getProperty(NEXT_CODE_NUMBER_PROPERTY) ?? "1");
+  if (nextNumber < 1n) throw new Error("The next registration code number must be positive.");
+
   let code;
   do {
-    const suffix = Utilities.getUuid().replace(/-/g, "").slice(0, 10).toUpperCase();
-    code = `DA-${suffix}`;
+    code = `DA-${nextNumber}`;
+    nextNumber += 1n;
   } while (phonesByCode.has(code));
 
+  // Reserve the number before writing the row so it stays reserved if that row is later removed.
+  properties.setProperty(NEXT_CODE_NUMBER_PROPERTY, String(nextNumber));
   codesByPhone.set(phone, code);
   phonesByCode.set(code, phone);
   return code;
