@@ -18,10 +18,10 @@ function doGet() {
 
 function getDrawState() {
   const spreadsheet = requireDrawAdmin_();
-  return withRegistrationLock(() => {
-    const winner = savedDrawWinner_(PropertiesService.getScriptProperties());
-    const eligibleCount = winner ? winner.eligibleCount : drawEntryCodes_(spreadsheet).length;
-    return { eligibleCount, winner };
+  return withRegistrationLock(() => savedDrawState_(PropertiesService.getScriptProperties()) ?? {
+    eligibleCount: drawEntryCodes_(spreadsheet).length,
+    winner: null,
+    preview: [],
   });
 }
 
@@ -29,8 +29,8 @@ function drawRegistrationWinner() {
   const spreadsheet = requireDrawAdmin_();
   return withRegistrationLock(() => {
     const properties = PropertiesService.getScriptProperties();
-    const savedWinner = savedDrawWinner_(properties);
-    if (savedWinner) return { eligibleCount: savedWinner.eligibleCount, winner: savedWinner, preview: [] };
+    const saved = savedDrawState_(properties);
+    if (saved) return saved;
 
     const codes = drawEntryCodes_(spreadsheet);
     const eligibleCount = codes.length;
@@ -38,7 +38,6 @@ function drawRegistrationWinner() {
 
     const [code] = codes.splice(uniformDrawIndex_(eligibleCount), 1);
     const winner = { code, eligibleCount, selectedAt: new Date().toISOString() };
-    properties.setProperty(DRAW_RESULT_PROPERTY, JSON.stringify(winner));
 
     // A short shuffled sample drives the reel. The recorded winner came from the full pool.
     const preview = [];
@@ -48,7 +47,9 @@ function drawRegistrationWinner() {
       codes[picked] = codes[codes.length - 1];
       codes.pop();
     }
-    return { eligibleCount, winner, preview };
+    const state = { eligibleCount, winner, preview };
+    properties.setProperty(DRAW_RESULT_PROPERTY, JSON.stringify(state));
+    return state;
   });
 }
 
@@ -76,9 +77,13 @@ function drawEntryCodes_(spreadsheet) {
   return codes;
 }
 
-function savedDrawWinner_(properties) {
+function savedDrawState_(properties) {
   const stored = properties.getProperty(DRAW_RESULT_PROPERTY);
-  return stored ? JSON.parse(stored) : null;
+  if (!stored) return null;
+
+  const state = JSON.parse(stored);
+  // Earlier deployments saved the winner directly, before reel previews were recorded.
+  return state.winner ? state : { eligibleCount: state.eligibleCount, winner: state, preview: [] };
 }
 
 function uniformDrawIndex_(length) {

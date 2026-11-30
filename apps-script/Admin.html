@@ -342,6 +342,7 @@
     const timeFormat = new Intl.DateTimeFormat("en", {
       dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut",
     });
+    let savedDraw = null;
 
     function syncBackdrop() {
       const video = ui["backdrop-video"];
@@ -373,6 +374,7 @@
     }
 
     function showDraw(state, animate = false) {
+      savedDraw = state.winner ? state : null;
       updateCount(state.eligibleCount);
       ui.access.hidden = false;
       ui.refresh.disabled = false;
@@ -393,7 +395,8 @@
       ui.stage.classList.toggle("is-revealing", animate);
       ui["reel-title"].textContent = "Winning code";
       ui["code-value"].textContent = state.winner.code;
-      ui.draw.hidden = true;
+      ui.draw.textContent = "Replay shuffle";
+      ui.draw.hidden = state.eligibleCount > 1 && !state.preview.length;
       ui.refresh.hidden = true;
       status(`Winner ${state.winner.code} recorded.`);
       ui["draw-time"].dateTime = state.winner.selectedAt;
@@ -451,14 +454,21 @@
       ui.refresh.disabled = true;
       ui.draw.textContent = "Shuffling…";
       ui.stage.dataset.phase = "spinning";
+      ui.stage.classList.remove("is-revealing");
       ui["reel-title"].textContent = "Shuffling entries";
-      status("Selecting one winner…");
+      ui["code-value"].textContent = "—";
+      ui["draw-time"].hidden = true;
+      status(savedDraw ? "Replaying the saved draw…" : "Selecting one winner…");
 
       try {
-        const state = await request("drawRegistrationWinner");
+        const state = savedDraw ?? await request("drawRegistrationWinner");
         if (state.winner) await spin(state);
         showDraw(state, true);
       } catch {
+        if (savedDraw) {
+          showDraw(savedDraw);
+          return;
+        }
         ui["reel-track"].hidden = true;
         ui["winning-code"].hidden = false;
         ui.stage.dataset.phase = "ready";
