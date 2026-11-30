@@ -4,6 +4,7 @@ const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
 
 function doGet() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   try {
     requireDrawAdmin_();
     return HtmlService.createHtmlOutputFromFile("Admin")
