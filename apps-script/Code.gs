@@ -125,20 +125,36 @@ function getOrCreateCode(phone, codesByPhone, phonesByCode) {
   if (codesByPhone.has(phone)) return codesByPhone.get(phone);
 
   const properties = PropertiesService.getScriptProperties();
-  let nextNumber = BigInt(properties.getProperty(NEXT_CODE_NUMBER_PROPERTY) ?? "1");
-  if (nextNumber < 1n) throw new Error("The next registration code number must be positive.");
+  let nextNumber = properties.getProperty(NEXT_CODE_NUMBER_PROPERTY) ?? "1";
+  if (!/^[1-9]\d*$/.test(nextNumber)) {
+    throw new Error("The next registration code number must be a positive integer.");
+  }
 
   let code;
   do {
     code = `DA-${nextNumber}`;
-    nextNumber += 1n;
+    nextNumber = incrementCodeNumber(nextNumber);
   } while (phonesByCode.has(code));
 
   // Reserve the number before writing the row so it stays reserved if that row is later removed.
-  properties.setProperty(NEXT_CODE_NUMBER_PROPERTY, String(nextNumber));
+  properties.setProperty(NEXT_CODE_NUMBER_PROPERTY, nextNumber);
   codesByPhone.set(phone, code);
   phonesByCode.set(code, phone);
   return code;
+}
+
+function incrementCodeNumber(number) {
+  const digits = number.split("");
+  let index = digits.length - 1;
+
+  while (digits[index] === "9") {
+    digits[index] = "0";
+    index -= 1;
+  }
+
+  if (index < 0) return "1" + digits.join("");
+  digits[index] = String(Number(digits[index]) + 1);
+  return digits.join("");
 }
 
 function normalizePhone(value) {
