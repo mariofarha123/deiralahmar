@@ -78,7 +78,7 @@ function withRegistrationLock(operation) {
   }
 }
 
-function prepareRegistrationHistory(sheet) {
+function readRegistrationHistory_(sheet) {
   const lastRow = sheet.getLastRow();
   const [headers, ...rows] = sheet.getRange(1, 1, lastRow, HEADERS.length).getValues();
   const needsCodeHeader = headers[CODE_COLUMN - 1] !== CODE_HEADER;
@@ -105,6 +105,12 @@ function prepareRegistrationHistory(sheet) {
     if (phone) codesByPhone.set(phone, code);
     phonesByCode.set(code, assignedPhone || phone);
   });
+
+  return { entries, codesByPhone, phonesByCode, needsCodeHeader };
+}
+
+function prepareRegistrationHistory(sheet) {
+  const { entries, codesByPhone, phonesByCode, needsCodeHeader } = readRegistrationHistory_(sheet);
 
   let needsBackfill = false;
   const backfill = entries.map(({ phone, code }) => {
@@ -188,10 +194,15 @@ function registrationDay(timestamp) {
     : "";
 }
 
-function getSheet() {
+function registrationSpreadsheet_() {
   const spreadsheetId = PropertiesService.getScriptProperties().getProperty(SPREADSHEET_ID_PROPERTY);
   const spreadsheet = spreadsheetId ? SpreadsheetApp.openById(spreadsheetId) : SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error("Run configureRegistrationSheet from the Apps Script editor.");
+  return spreadsheet;
+}
+
+function getSheet() {
+  const spreadsheet = registrationSpreadsheet_();
   const sheet = spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
   const maxColumns = sheet.getMaxColumns();
   if (maxColumns < HEADERS.length) sheet.insertColumnsAfter(maxColumns, HEADERS.length - maxColumns);
