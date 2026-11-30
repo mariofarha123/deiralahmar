@@ -14,79 +14,119 @@
     :root {
       color-scheme: dark;
       --ink: #fffaf0;
-      --muted: #c9ccbf;
+      --muted: rgb(255 250 240 / 72%);
       --gold: #f2c96b;
-      --line: rgb(240 221 176 / 20%);
-      --red: #bc272d;
+      --line: rgb(255 255 255 / 24%);
+      --red: #d62b2b;
+      --red-hover: #bf1f1f;
+      --radius: 14px;
+      --space: clamp(0.5rem, 1.65dvh, 1rem);
       font-family: Montserrat, system-ui, sans-serif;
-      background: #0b1611;
+      background: #000;
       color: var(--ink);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
 
-    body {
+    html, body {
+      block-size: 100%;
       margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      background: linear-gradient(180deg, rgb(5 17 12 / 53%), #0b1611 93%),
-        url("https://deiralahmar.vercel.app/assets/background-poster.jpg") center 28% / cover fixed;
+      overflow: hidden;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: #121713 url("https://deiralahmar.vercel.app/assets/background-poster.jpg") center / cover;
+    }
+
+    .backdrop video, .backdrop::after { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .backdrop video { object-fit: cover; opacity: 0; transition: opacity 0.5s; }
+    .backdrop video.is-playing { opacity: 1; }
+    .backdrop::after {
+      background: linear-gradient(180deg, rgb(0 0 0 / 20%), rgb(0 0 0 / 58%) 48%, rgb(0 0 0 / 82%));
+      content: "";
     }
 
     .layout {
-      width: min(100% - 2rem, 58rem);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space);
+      width: min(100% - 1.5rem, 42rem);
+      block-size: 100%;
+      block-size: 100dvh;
       margin-inline: auto;
-      padding-block: max(1rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-bottom));
+      padding-block: max(var(--space), env(safe-area-inset-top)) max(var(--space), env(safe-area-inset-bottom));
     }
 
     .brand-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 0.85rem;
+      position: relative;
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
     }
 
-    .brand { display: block; width: clamp(4.3rem, 12vw, 6rem); height: auto; }
+    .brand {
+      display: block;
+      width: auto;
+      height: clamp(2.75rem, 12dvh, 6.75rem);
+      filter: drop-shadow(0 0.45rem 1rem rgb(0 0 0 / 70%));
+    }
 
     .access {
-      padding: 0.3rem 0.65rem;
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+      padding: 0.25rem 0.55rem;
       border: 1px solid var(--line);
-      border-radius: 0.4rem;
-      background: rgb(9 25 17 / 80%);
+      border-radius: 999px;
+      background: rgb(8 18 12 / 78%);
       color: var(--gold);
-      font-size: 0.875rem;
+      font-size: 0.8125rem;
       font-weight: 600;
     }
 
     .draw-card {
+      --card-padding: clamp(0.75rem, 2.6dvh, 1.65rem);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: var(--space);
+      min-block-size: 0;
+      padding: var(--card-padding);
       overflow: hidden;
       border: 1px solid var(--line);
-      border-radius: 1rem;
-      background: radial-gradient(ellipse at 50% 8%, rgb(45 76 53 / 55%), transparent 66%), #0d1e15;
-      box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgb(39 53 43 / 82%), rgb(12 23 17 / 84%));
+      box-shadow: 0 1.2rem 3rem rgb(0 0 0 / 50%);
+      backdrop-filter: blur(12px);
     }
 
     .draw-header {
-      display: flex;
-      align-items: end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      column-gap: 2rem;
-      row-gap: 1rem;
-      padding: clamp(1.2rem, 4vw, 2.2rem) clamp(1.15rem, 5vw, 2.6rem) 1.45rem;
-      border-bottom: 1px solid var(--line);
+      display: grid;
+      justify-items: center;
+      gap: clamp(0.25rem, 1.25dvh, 0.6rem);
+      text-align: center;
     }
 
-    .heading h1 {
-      margin: 0 0 0.35rem;
-      color: var(--ink);
-      font: 600 clamp(2.35rem, 5.7vw, 4rem) / 1.02 Georgia, serif;
-      letter-spacing: -0.05em;
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 4.4dvh, 2.25rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
     }
 
-    .heading p, .status, .draw-time {
+    .candy-stripe {
+      width: 4.5rem;
+      height: 5px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(-45deg, var(--red) 0 6px, #fff 6px 12px);
+    }
+
+    .status, .draw-time {
       margin: 0;
       color: var(--muted);
       font-size: 0.9375rem;
@@ -94,43 +134,31 @@
       line-height: 1.5;
     }
 
-    .entries { display: flex; align-items: center; gap: 0.7rem; }
-    .entry-count { color: var(--gold); font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .entries { display: flex; align-items: center; gap: 0.5rem; }
+    .entry-count { color: var(--gold); font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .entry-label { color: var(--muted); font-size: 0.875rem; font-weight: 600; }
 
-    .draw-body { padding: clamp(1.15rem, 4.7vw, 2.5rem); text-align: center; }
-
     .stage {
-      --stage-light: rgb(242 201 107 / 16%);
+      --row-height: clamp(1.7rem, 7.9dvh, 4.5rem);
       position: relative;
-      isolation: isolate;
       display: grid;
-      place-items: center;
-      min-height: clamp(16rem, 39vw, 22rem);
-      padding: 1.5rem 1rem;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-block-size: 0;
+      padding: clamp(0.35rem, 1.35dvh, 0.75rem) clamp(0.3rem, 2vw, 1rem) 0;
       overflow: hidden;
-      border: 1px solid rgb(242 201 107 / 37%);
-      border-radius: 0.7rem;
-      background: radial-gradient(ellipse at 50% 50%, var(--stage-light), transparent 65%),
-        repeating-linear-gradient(135deg, transparent 0 22px, rgb(249 233 204 / 3%) 22px 23px),
-        linear-gradient(143deg, #38201b, #191714 48%, #381d1d);
+      border: 1px solid rgb(242 201 107 / 27%);
+      border-radius: var(--radius);
+      background: radial-gradient(ellipse at center, rgb(242 201 107 / 9%), transparent 73%), rgb(6 13 10 / 62%);
+      text-align: center;
     }
 
-    .stage::before {
-      position: absolute;
-      inset: 0.45rem;
-      z-index: -1;
-      border: 1px solid rgb(242 201 107 / 13%);
-      border-radius: 0.4rem;
-      content: "";
-      pointer-events: none;
+    .stage[data-phase="won"] {
+      border-color: rgb(242 201 107 / 63%);
+      background: radial-gradient(ellipse at center, rgb(242 201 107 / 17%), transparent 76%), rgb(8 16 12 / 80%);
     }
-
-    .stage[data-phase="won"] { --stage-light: rgb(242 201 107 / 30%); }
-    .stage-content { width: min(100%, 32rem); }
 
     .reel-title {
-      margin: 0 0 0.55rem;
+      margin: 0;
       color: var(--gold);
       font-size: 0.875rem;
       font-weight: 700;
@@ -138,38 +166,65 @@
       text-transform: uppercase;
     }
 
-    .reel { overflow: hidden; border-block: 1px solid rgb(242 201 107 / 20%); }
-    .reel-side {
-      display: block;
+    .reel {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-block-size: 0;
+      height: calc(var(--row-height) * 3);
+      max-height: 100%;
       overflow: hidden;
-      min-height: 2rem;
-      padding-block: 0.45rem;
-      color: rgb(255 250 240 / 45%);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font: 600 1rem / 1.1 Montserrat, system-ui, sans-serif;
-      letter-spacing: 0.06em;
     }
 
-    .winning-code {
-      display: grid;
-      min-height: clamp(4.85rem, 12vw, 6.1rem);
-      align-items: center;
-      padding: 0.4rem 0.45rem;
-      overflow-wrap: anywhere;
-      border-block: 1px solid rgb(242 201 107 / 30%);
+    .reel-selection {
+      position: absolute;
+      inset-inline: 0;
+      top: 50%;
+      height: var(--row-height);
+      transform: translateY(-50%);
+      border-block: 1px solid rgb(242 201 107 / 43%);
       background: linear-gradient(90deg, transparent, rgb(255 221 141 / 7%), transparent);
-      color: var(--ink);
-      font-size: clamp(2rem, 6.3vw, 4.2rem);
+      pointer-events: none;
+    }
+
+    .reel-selection::before, .reel-selection::after {
+      position: absolute;
+      top: 50%;
+      width: 0.45rem;
+      height: 0.45rem;
+      border: solid var(--gold);
+      border-width: 0 1px 1px 0;
+      content: "";
+    }
+
+    .reel-selection::before { left: 0.42rem; transform: translateY(-50%) rotate(-45deg); }
+    .reel-selection::after { right: 0.42rem; transform: translateY(-50%) rotate(135deg); }
+
+    .reel-crop {
+      position: absolute;
+      inset: 0;
+      mask-image: linear-gradient(0deg, transparent, black 34%, black 66%, transparent);
+    }
+
+    .reel-track { position: absolute; inset-inline: 0; top: calc(50% - var(--row-height) * 1.5); will-change: transform; }
+
+    .reel-item, .winning-code {
+      display: grid;
+      place-items: center;
+      height: var(--row-height);
+      padding: 0 1.1rem;
+      overflow: hidden;
+      font-size: clamp(1.35rem, min(6vw, 5.75dvh), 3.4rem);
       font-weight: 800;
-      line-height: 1.08;
-      letter-spacing: -0.06em;
+      line-height: 1;
+      letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
     }
 
-    .stage[data-phase="spinning"] .reel-side { filter: blur(0.65px); }
-    .stage[data-phase="won"] .winning-code { color: var(--gold); text-shadow: 0 0 2rem rgb(242 201 107 / 30%); }
-    .stage[data-phase="won"] .reel-side { visibility: hidden; }
+    .reel-item span, .winning-code span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .winning-code { position: relative; max-inline-size: 100%; }
+    .stage[data-phase="won"] .winning-code { color: var(--gold); text-shadow: 0 0 1.5rem rgb(242 201 107 / 50%); }
+    .stage[data-phase="spinning"] .reel-selection { box-shadow: inset 0 0 1.2rem rgb(242 201 107 / 10%); }
     .stage.is-revealing .winning-code { animation: reveal 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
     @keyframes reveal {
@@ -177,7 +232,7 @@
       to { opacity: 1; transform: none; }
     }
 
-    .actions { display: grid; justify-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+    .actions { display: grid; justify-items: center; gap: clamp(0.25rem, 1dvh, 0.55rem); text-align: center; }
 
     button {
       font: 700 1rem / 1.3 Montserrat, system-ui, sans-serif;
@@ -188,26 +243,26 @@
     button:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 
     .draw-button {
-      min-width: min(100%, 16rem);
-      min-height: 3.1rem;
-      padding: 0.75rem 1.45rem;
-      border: 1px solid rgb(255 229 185 / 23%);
-      border-radius: 0.45rem;
-      background: linear-gradient(#c73338, var(--red));
-      color: #fffaf0;
-      box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 26%);
+      width: 100%;
+      min-height: clamp(2.35rem, 6.8dvh, 3.2rem);
+      padding: 0.4rem 1rem;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      background: var(--red);
+      color: #fff;
+      transition: background-color 0.2s, transform 0.15s;
     }
 
-    .draw-button:hover:not(:disabled) { background: #d3383d; }
+    .draw-button:hover:not(:disabled) { background: var(--red-hover); }
+    .draw-button:active:not(:disabled) { transform: scale(0.985); }
     .draw-button:disabled { opacity: 0.52; cursor: default; }
 
     .refresh {
-      width: 2.4rem;
-      height: 2.4rem;
-      margin-left: 0.25rem;
+      width: 1.9rem;
+      height: 1.9rem;
       padding: 0;
       border: 1px solid var(--line);
-      border-radius: 0.45rem;
+      border-radius: 0.5rem;
       background: rgb(255 255 255 / 5%);
       color: var(--gold);
       font: 600 1.22rem / 1 system-ui, sans-serif;
@@ -215,23 +270,33 @@
 
     .refresh:hover:not(:disabled) { background: rgb(255 255 255 / 12%); }
     .refresh:disabled { opacity: 0.45; cursor: default; }
-    .status { min-height: 1.45rem; }
     .status[data-error] { color: #ffb9a9; }
+    .status { overflow-wrap: anywhere; }
     .draw-time { color: var(--gold); }
 
-    @media (max-width: 35rem) {
-      body { background-attachment: scroll; }
-      .layout { width: min(100% - 1.25rem, 58rem); }
-      .draw-header { align-items: start; flex-direction: column; }
-      .draw-button { width: 100%; }
+    @media (max-width: 63.99rem), (max-aspect-ratio: 5/4) {
+      .backdrop { background-image: url("https://deiralahmar.vercel.app/assets/background-mobile-poster.jpg"); }
+    }
+
+    @media (max-height: 29rem) {
+      .status, .draw-time { font-size: 0.875rem; line-height: 1.25; }
+      .draw-card { border-radius: 20px; }
+      .refresh { width: 1.65rem; height: 1.65rem; }
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .backdrop video { display: none; }
       .stage.is-revealing .winning-code { animation: none; }
     }
   </style>
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true">
+    <video id="backdrop-video" muted playsinline loop preload="none">
+      <source src="https://deiralahmar.vercel.app/assets/background-mobile.mp4" type="video/mp4" media="not all and (min-width: 64rem) and (min-aspect-ratio: 5/4)">
+      <source src="https://deiralahmar.vercel.app/assets/background.mp4" type="video/mp4">
+    </video>
+  </div>
   <main class="layout">
     <header class="brand-bar">
       <img class="brand" src="https://deiralahmar.vercel.app/assets/logo.png" width="588" height="453" alt="بالضيعة أحلى" lang="ar">
@@ -240,10 +305,8 @@
 
     <section class="draw-card" aria-labelledby="draw-title">
       <header class="draw-header">
-        <div class="heading">
-          <h1 id="draw-title">Christmas Draw</h1>
-          <p>One entry per registration code across all days.</p>
-        </div>
+        <h1 id="draw-title">Christmas Draw</h1>
+        <span class="candy-stripe" aria-hidden="true"></span>
         <div class="entries">
           <strong class="entry-count" id="entry-count">—</strong>
           <span class="entry-label" id="entry-label">eligible codes</span>
@@ -251,29 +314,27 @@
         </div>
       </header>
 
-      <div class="draw-body">
-        <div class="stage" id="stage" data-phase="ready">
-          <div class="stage-content">
-            <p class="reel-title" id="reel-title">Winner code</p>
-            <div class="reel">
-              <span class="reel-side" id="previous-code" aria-hidden="true">—</span>
-              <strong class="winning-code" id="winning-code" dir="ltr">—</strong>
-              <span class="reel-side" id="next-code" aria-hidden="true">—</span>
-            </div>
+      <div class="stage" id="stage" data-phase="ready">
+        <p class="reel-title" id="reel-title">Winner code</p>
+        <div class="reel">
+          <div class="reel-selection" aria-hidden="true"></div>
+          <div class="reel-crop" aria-hidden="true">
+            <div class="reel-track" id="reel-track" dir="ltr" hidden></div>
           </div>
+          <strong class="winning-code" id="winning-code" dir="ltr"><span id="code-value">—</span></strong>
         </div>
-        <div class="actions">
-          <button class="draw-button" id="draw" type="button" disabled>Draw one winner</button>
-          <p class="status" id="status" role="status" aria-live="polite">Loading eligible codes…</p>
-          <time class="draw-time" id="draw-time" hidden></time>
-        </div>
+      </div>
+      <div class="actions">
+        <button class="draw-button" id="draw" type="button" disabled>Draw one winner</button>
+        <p class="status" id="status" role="status" aria-live="polite">Loading eligible codes…</p>
+        <time class="draw-time" id="draw-time" hidden></time>
       </div>
     </section>
   </main>
   <script>
     const ui = Object.fromEntries([
       "access", "entry-count", "entry-label", "refresh", "stage", "reel-title",
-      "previous-code", "winning-code", "next-code", "draw", "status", "draw-time",
+      "reel-track", "winning-code", "code-value", "draw", "status", "draw-time", "backdrop-video",
     ].map(id => [id, document.getElementById(id)]));
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -281,6 +342,17 @@
     const timeFormat = new Intl.DateTimeFormat("en", {
       dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut",
     });
+
+    function syncBackdrop() {
+      const video = ui["backdrop-video"];
+      if (reducedMotion.matches || document.hidden) video.pause();
+      else video.play().catch(() => {});
+    }
+
+    ui["backdrop-video"].addEventListener("playing", () => ui["backdrop-video"].classList.add("is-playing"));
+    reducedMotion.addEventListener("change", syncBackdrop);
+    document.addEventListener("visibilitychange", syncBackdrop);
+    syncBackdrop();
 
     function request(method) {
       return new Promise((resolve, reject) => {
@@ -306,10 +378,13 @@
       ui.refresh.disabled = false;
       ui.draw.textContent = "Draw one winner";
       ui.draw.disabled = state.eligibleCount === 0;
+      ui["reel-track"].hidden = true;
+      ui["winning-code"].hidden = false;
 
       if (!state.winner) {
         ui.stage.dataset.phase = "ready";
         ui["reel-title"].textContent = "Winner code";
+        ui["code-value"].textContent = "—";
         status(state.eligibleCount ? "Each eligible code has the same chance to win." : "No eligible codes in the sheet yet.");
         return;
       }
@@ -317,8 +392,7 @@
       ui.stage.dataset.phase = "won";
       ui.stage.classList.toggle("is-revealing", animate);
       ui["reel-title"].textContent = "Winning code";
-      ui["winning-code"].removeAttribute("aria-hidden");
-      ui["winning-code"].textContent = state.winner.code;
+      ui["code-value"].textContent = state.winner.code;
       ui.draw.hidden = true;
       ui.refresh.hidden = true;
       status(`Winner ${state.winner.code} recorded.`);
@@ -339,23 +413,35 @@
       }
     }
 
-    function spin(codes) {
-      if (reducedMotion.matches || codes.length === 0) return Promise.resolve();
+    async function spin(state) {
+      const track = ui["reel-track"];
+      if (reducedMotion.matches || !track.animate || (!state.preview.length && state.eligibleCount > 1)) return;
 
-      return new Promise(resolve => {
-        const delays = [45, 45, 45, 48, 48, 52, 55, 60, 62, 70, 76, 82, 90, 105, 125, 150, 180, 215, 270, 345];
-        let frame = 0;
+      const sample = [...state.preview, state.winner.code];
+      const single = sample.length === 1;
+      const passes = single ? 10 : sample.length * Math.max(2, Math.ceil(27 / sample.length)) - 1;
+      const codes = Array.from({ length: passes }, (_, i) => sample[i % sample.length]);
+      codes.push(state.winner.code, sample[0]);
+      track.replaceChildren(...codes.map(code => {
+        const row = document.createElement("div");
+        row.className = "reel-item";
+        const value = document.createElement("span");
+        value.textContent = code;
+        row.append(value);
+        return row;
+      }));
 
-        function tick() {
-          if (frame === delays.length) return resolve();
-          ui["previous-code"].textContent = codes[(frame + codes.length - 1) % codes.length];
-          ui["winning-code"].textContent = codes[frame % codes.length];
-          ui["next-code"].textContent = codes[(frame + 1) % codes.length];
-          setTimeout(tick, delays[frame++]);
-        }
-
-        tick();
-      });
+      ui["winning-code"].hidden = true;
+      track.hidden = false;
+      const travel = (passes - 1) * 100 / codes.length;
+      await track.animate([
+        { transform: "translateY(0)" },
+        { transform: `translateY(-${travel}%)` },
+      ], {
+        duration: single ? 2350 : 3600,
+        easing: "cubic-bezier(0.1, 0.62, 0.18, 1)",
+        fill: "forwards",
+      }).finished;
     }
 
     ui.refresh.addEventListener("click", loadDraw);
@@ -366,14 +452,15 @@
       ui.draw.textContent = "Shuffling…";
       ui.stage.dataset.phase = "spinning";
       ui["reel-title"].textContent = "Shuffling entries";
-      ui["winning-code"].setAttribute("aria-hidden", "true");
       status("Selecting one winner…");
 
       try {
         const state = await request("drawRegistrationWinner");
-        if (state.winner) await spin(state.preview);
+        if (state.winner) await spin(state);
         showDraw(state, true);
       } catch {
+        ui["reel-track"].hidden = true;
+        ui["winning-code"].hidden = false;
         ui.stage.dataset.phase = "ready";
         ui["reel-title"].textContent = "Winner code";
         ui.draw.textContent = "Draw one winner";
