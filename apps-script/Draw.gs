@@ -3,6 +3,8 @@ const DRAW_PASSWORD_PROPERTY = "CHRISTMAS_DRAW_PASSWORD";
 const DRAW_LOGIN_LIMIT_PROPERTY = "CHRISTMAS_DRAW_LOGIN_LIMIT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
 const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
+// The reserved number range used for the 100 practice registrations.
+const PRACTICE_PHONE_PATTERN = /^121255501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
 const DRAW_ADMIN_URL = "https://www.deiralahmar.com/admin";
 const DRAW_LOGIN_TTL = 300;
@@ -89,6 +91,7 @@ function drawAdminRequest_(params) {
     switch (params.adminAction) {
       case "state": return jsonResponse({ ok: true, state: getDrawState_(spreadsheet), googleOrganizer });
       case "draw": return jsonResponse({ ok: true, state: drawRegistrationWinner_(spreadsheet) });
+      case "practice": return jsonResponse({ ok: true, state: drawPracticeWinner_(spreadsheet) });
       default: return jsonResponse({ ok: false, code: "INVALID_ACTION" });
     }
   } catch (error) {
@@ -155,25 +158,32 @@ function drawRegistrationWinner_(spreadsheet) {
     const saved = savedDrawState_(properties);
     if (saved) return saved;
 
-    const codes = drawEntryCodes_(spreadsheet);
-    const eligibleCount = codes.length;
-    if (eligibleCount === 0) return { eligibleCount, winner: null, preview: [] };
-
-    const [code] = codes.splice(uniformDrawIndex_(eligibleCount), 1);
-    const winner = { code, eligibleCount, selectedAt: new Date().toISOString() };
-
-    // A short shuffled sample drives the reel. The recorded winner came from the full pool.
-    const preview = [];
-    while (codes.length && preview.length < DRAW_PREVIEW_SIZE) {
-      const picked = uniformDrawIndex_(codes.length);
-      preview.push(codes[picked]);
-      codes[picked] = codes[codes.length - 1];
-      codes.pop();
-    }
-    const state = { eligibleCount, winner, preview };
-    properties.setProperty(DRAW_RESULT_PROPERTY, JSON.stringify(state));
+    const state = chooseDrawWinner_(drawEntryCodes_(spreadsheet));
+    if (state.winner) properties.setProperty(DRAW_RESULT_PROPERTY, JSON.stringify(state));
     return state;
   });
+}
+
+function drawPracticeWinner_(spreadsheet) {
+  return withRegistrationLock(() => chooseDrawWinner_(drawEntryCodes_(spreadsheet, phone => PRACTICE_PHONE_PATTERN.test(phone))));
+}
+
+function chooseDrawWinner_(codes) {
+  const eligibleCount = codes.length;
+  if (eligibleCount === 0) return { eligibleCount, winner: null, preview: [] };
+
+  const [code] = codes.splice(uniformDrawIndex_(eligibleCount), 1);
+  const winner = { code, eligibleCount, selectedAt: new Date().toISOString() };
+
+  // A short shuffled sample drives the reel. The winner comes from the full pool.
+  const preview = [];
+  while (codes.length && preview.length < DRAW_PREVIEW_SIZE) {
+    const picked = uniformDrawIndex_(codes.length);
+    preview.push(codes[picked]);
+    codes[picked] = codes[codes.length - 1];
+    codes.pop();
+  }
+  return { eligibleCount, winner, preview };
 }
 
 function requireDrawAdmin_() {
@@ -187,7 +197,7 @@ function requireDrawAdmin_() {
   return spreadsheet;
 }
 
-function drawEntryCodes_(spreadsheet) {
+function drawEntryCodes_(spreadsheet, acceptsPhone = phone => !FICTIONAL_PHONE_PATTERN.test(phone)) {
   const sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error("The Registrations tab is unavailable.");
   if (sheet.getLastRow() < 2) return [];
@@ -195,7 +205,7 @@ function drawEntryCodes_(spreadsheet) {
   const { codesByPhone } = readRegistrationHistory_(sheet);
   const codes = [];
   for (const [phone, code] of codesByPhone) {
-    if (!FICTIONAL_PHONE_PATTERN.test(phone) && DRAW_CODE_PATTERN.test(code)) codes.push(code);
+    if (acceptsPhone(phone) && DRAW_CODE_PATTERN.test(code)) codes.push(code);
   }
   return codes;
 }

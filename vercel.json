@@ -5,7 +5,7 @@
   "routes": [
     { "src": "/server(?:/.*)?", "status": 404 },
     { "src": "/admin/?", "dest": "/api/admin" },
-    { "src": "/admin/(session|state|draw|login|logout|password|recover)/?", "dest": "/api/admin?operation=$1" },
+    { "src": "/admin/(session|state|draw|practice|login|logout|password|recover)/?", "dest": "/api/admin?operation=$1" },
     { "handle": "filesystem" }
   ]
 }

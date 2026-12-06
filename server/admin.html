@@ -244,6 +244,7 @@
     }
 
     .actions { display: grid; justify-items: center; gap: clamp(0.25rem, 1dvh, 0.55rem); text-align: center; }
+    .draw-controls { display: flex; gap: 0.55rem; width: 100%; }
 
     button {
       font: 700 1rem / 1.3 Montserrat, system-ui, sans-serif;
@@ -267,6 +268,9 @@
     .draw-button:hover:not(:disabled) { background: var(--red-hover); }
     .draw-button:active:not(:disabled) { transform: scale(0.985); }
     .draw-button:disabled { opacity: 0.52; cursor: default; }
+    .draw-controls .draw-button { flex: 1 1 0; width: auto; min-width: 0; padding-inline: 0.45rem; }
+    .practice-button { border-color: var(--line); background: rgb(255 255 255 / 7%); color: var(--gold); }
+    .practice-button:hover:not(:disabled) { background: rgb(255 255 255 / 15%); }
 
     .refresh {
       width: 1.9rem;
@@ -337,7 +341,10 @@
         </div>
       </div>
       <div class="actions">
-        <button class="draw-button" id="draw" type="button" disabled>Draw one winner</button>
+        <div class="draw-controls">
+          <button class="draw-button" id="draw" type="button" disabled>Draw one winner</button>
+          <button class="draw-button practice-button" id="practice" type="button" disabled>Practice shuffle</button>
+        </div>
         <p class="status" id="status" role="status" aria-live="polite">Loading eligible codes…</p>
         <time class="draw-time" id="draw-time" hidden></time>
       </div>
@@ -347,7 +354,7 @@
   <script>
     const ui = Object.fromEntries([
       "access", "entry-count", "entry-label", "refresh", "stage", "reel-title",
-      "reel-track", "winning-code", "code-value", "draw", "status", "draw-time", "backdrop-video",
+      "reel-track", "winning-code", "code-value", "draw", "practice", "status", "draw-time", "backdrop-video",
     ].map(id => [id, document.getElementById(id)]));
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -355,7 +362,8 @@
     const timeFormat = new Intl.DateTimeFormat("en", {
       dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut",
     });
-    let savedDraw = null;
+    let officialDraw = null;
+    let practiceMode = false;
 
     function syncBackdrop() {
       const video = ui["backdrop-video"];
@@ -369,7 +377,7 @@
     syncBackdrop();
 
     async function request(action) {
-      const response = await fetch(`/admin/${action}`, { method: action === "draw" ? "POST" : "GET" });
+      const response = await fetch(`/admin/${action}`, { method: action === "state" ? "GET" : "POST" });
       if (response.status === 401) window.location.replace("/admin");
       if (!response.ok) throw new Error("The draw request could not be completed.");
       return response.json();
@@ -380,36 +388,48 @@
       ui.status.toggleAttribute("data-error", error);
     }
 
-    function updateCount(count) {
+    function updateCount(count, practice = false) {
       ui["entry-count"].textContent = numberFormat.format(count);
-      ui["entry-label"].textContent = count === 1 ? "eligible code" : "eligible codes";
+      const label = practice ? "test code" : "eligible code";
+      ui["entry-label"].textContent = count === 1 ? label : `${label}s`;
     }
 
-    function showDraw(state, animate = false) {
-      savedDraw = state.winner ? state : null;
-      updateCount(state.eligibleCount);
+    function showDraw(state, { practice = false, animate = false } = {}) {
+      practiceMode = practice;
+      if (!practice) officialDraw = state;
+      updateCount(state.eligibleCount, practice);
       ui.access.hidden = false;
+      ui.practice.disabled = false;
+      ui.practice.textContent = practice ? "Back to official draw" : "Practice shuffle";
+      ui.refresh.hidden = practice || Boolean(state.winner);
       ui.refresh.disabled = false;
-      ui.draw.textContent = "Draw one winner";
-      ui.draw.disabled = state.eligibleCount === 0;
+      ui.draw.hidden = false;
+      ui.draw.disabled = !practice && state.eligibleCount === 0;
+      ui.draw.textContent = practice ? "Run another practice" : "Draw one winner";
       ui["reel-track"].hidden = true;
       ui["winning-code"].hidden = false;
+      ui["draw-time"].hidden = true;
 
       if (!state.winner) {
         ui.stage.dataset.phase = "ready";
-        ui["reel-title"].textContent = "Winner code";
+        ui["reel-title"].textContent = practice ? "Practice draw" : "Winner code";
         ui["code-value"].textContent = "—";
-        status(state.eligibleCount ? "Each eligible code has the same chance to win." : "No eligible codes in the sheet yet.");
+        if (practice) status("No practice registrations in the sheet yet.");
+        else status(state.eligibleCount ? "Each eligible code has the same chance to win." : "No eligible codes in the sheet yet.");
         return;
       }
 
       ui.stage.dataset.phase = "won";
       ui.stage.classList.toggle("is-revealing", animate);
-      ui["reel-title"].textContent = "Winning code";
+      ui["reel-title"].textContent = practice ? "Practice winner" : "Winning code";
       ui["code-value"].textContent = state.winner.code;
+      if (practice) {
+        status(`Practice winner ${state.winner.code}.`);
+        return;
+      }
+
       ui.draw.textContent = "Replay shuffle";
       ui.draw.hidden = state.eligibleCount > 1 && !state.preview.length;
-      ui.refresh.hidden = true;
       status(`Winner ${state.winner.code} recorded.`);
       ui["draw-time"].dateTime = state.winner.selectedAt;
       ui["draw-time"].textContent = `${timeFormat.format(new Date(state.winner.selectedAt))} · Beirut time`;
@@ -419,6 +439,7 @@
     async function loadDraw() {
       ui.refresh.disabled = true;
       ui.draw.disabled = true;
+      ui.practice.disabled = true;
       status("Loading eligible codes…");
       try {
         showDraw(await request("state"));
@@ -459,35 +480,54 @@
       }).finished;
     }
 
-    ui.refresh.addEventListener("click", loadDraw);
-    ui.draw.addEventListener("click", async () => {
-      if (ui.draw.disabled) return;
+    function beginSpin(message, practice = false) {
       ui.draw.disabled = true;
+      ui.practice.disabled = true;
       ui.refresh.disabled = true;
       ui.draw.textContent = "Shuffling…";
       ui.stage.dataset.phase = "spinning";
       ui.stage.classList.remove("is-revealing");
-      ui["reel-title"].textContent = "Shuffling entries";
+      ui["reel-title"].textContent = practice ? "Shuffling practice codes" : "Shuffling entries";
       ui["code-value"].textContent = "—";
       ui["draw-time"].hidden = true;
-      status(savedDraw ? "Replaying the saved draw…" : "Selecting one winner…");
+      status(message);
+    }
+
+    async function runPractice() {
+      beginSpin("Selecting a practice winner…", true);
+      try {
+        const state = await request("practice");
+        updateCount(state.eligibleCount, true);
+        if (state.winner) await spin(state);
+        showDraw(state, { practice: true, animate: true });
+      } catch {
+        showDraw(officialDraw);
+        status("Unable to load the practice draw. Please try again.", true);
+      }
+    }
+
+    ui.refresh.addEventListener("click", loadDraw);
+    ui.practice.addEventListener("click", () => {
+      if (ui.practice.disabled) return;
+      if (practiceMode) showDraw(officialDraw);
+      else runPractice();
+    });
+    ui.draw.addEventListener("click", async () => {
+      if (ui.draw.disabled) return;
+      if (practiceMode) return runPractice();
+      const saved = officialDraw.winner ? officialDraw : null;
+      beginSpin(saved ? "Replaying the saved draw…" : "Selecting one winner…");
 
       try {
-        const state = savedDraw ?? await request("draw");
+        const state = saved ?? await request("draw");
         if (state.winner) await spin(state);
-        showDraw(state, true);
+        showDraw(state, { animate: true });
       } catch {
-        if (savedDraw) {
-          showDraw(savedDraw);
-          return;
+        showDraw(officialDraw);
+        if (!saved) {
+          ui.draw.disabled = true;
+          status("Unable to confirm the result. Refresh eligible codes to check the saved draw.", true);
         }
-        ui["reel-track"].hidden = true;
-        ui["winning-code"].hidden = false;
-        ui.stage.dataset.phase = "ready";
-        ui["reel-title"].textContent = "Winner code";
-        ui.draw.textContent = "Draw one winner";
-        ui.refresh.disabled = false;
-        status("Unable to confirm the result. Refresh eligible codes to check the saved draw.", true);
       }
     });
 
