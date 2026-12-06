@@ -41,6 +41,8 @@ function redirect(res, location) {
 function html(res, page, status = 200) {
   res.statusCode = status;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
+  // Keep the Origin header on form submissions within this origin.
+  res.setHeader("Referrer-Policy", "same-origin");
   res.end(page);
 }
 
