@@ -2,7 +2,7 @@ const { randomBytes } = require("node:crypto");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 
-const SITE_URL = "https://deiralahmar.vercel.app";
+const SITE_URL = "https://www.deiralahmar.com";
 const REGISTRATION_URL = "https://script.google.com/macros/s/AKfycbxF8nNoZauOWtnooj1dGDxrmJ5WO4-sX4SWfxARQKkN8IOptAWBLlp60cVPfCHF3in9/exec";
 const LOGIN_COOKIE = "__Host-draw-login";
 const SESSION_COOKIE = "__Host-draw-session";
@@ -74,6 +74,9 @@ module.exports = async function admin(req, res) {
   if (req.method !== method) {
     res.setHeader("Allow", method);
     return json(res, 405, { error: "Method not allowed." });
+  }
+  if (action === "page" && req.headers.host === "deiralahmar.vercel.app") {
+    return redirect(res, `${SITE_URL}/admin`);
   }
   if (action === "draw" && req.headers.origin !== SITE_URL) return json(res, 403, { error: "Forbidden." });
 
