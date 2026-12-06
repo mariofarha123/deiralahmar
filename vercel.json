@@ -2,11 +2,10 @@
   "functions": {
     "api/admin.js": { "includeFiles": "server/admin.html" }
   },
-  "rewrites": [
-    { "source": "/admin", "destination": "/api/admin" },
-    { "source": "/admin/session", "destination": "/api/admin?operation=session" },
-    { "source": "/admin/state", "destination": "/api/admin?operation=state" },
-    { "source": "/admin/draw", "destination": "/api/admin?operation=draw" },
-    { "source": "/server/:path*", "destination": "/api/admin?operation=unavailable" }
+  "routes": [
+    { "src": "/server(?:/.*)?", "status": 404 },
+    { "src": "/admin/?", "dest": "/api/admin" },
+    { "src": "/admin/(session|state|draw)/?", "dest": "/api/admin?operation=$1" },
+    { "handle": "filesystem" }
   ]
 }
