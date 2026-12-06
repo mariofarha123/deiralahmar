@@ -136,14 +136,13 @@ module.exports = async function admin(req, res) {
     "/admin/session": "session",
     "/admin/state": "state",
     "/admin/draw": "draw",
-    "/admin/practice": "practice",
     "/admin/login": "login",
     "/admin/logout": "logout",
     "/admin/password": "password",
     "/admin/recover": "recover",
   }[pathname] ?? (pathname.startsWith("/server/") ? "unavailable" : "page");
-  if (!["page", "session", "state", "draw", "practice", "login", "logout", "password", "recover"].includes(action)) return json(res, 404, { error: "Page not found." });
-  const methods = action === "password" ? ["GET", "POST"] : ["draw", "practice", "login", "logout"].includes(action) ? ["POST"] : ["GET"];
+  if (!["page", "session", "state", "draw", "login", "logout", "password", "recover"].includes(action)) return json(res, 404, { error: "Page not found." });
+  const methods = action === "password" ? ["GET", "POST"] : ["draw", "login", "logout"].includes(action) ? ["POST"] : ["GET"];
   if (!methods.includes(req.method)) {
     res.setHeader("Allow", methods.join(", "));
     return json(res, 405, { error: "Method not allowed." });

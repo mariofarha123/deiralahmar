@@ -5,8 +5,6 @@ const DRAW_PASSWORD_PROPERTY = "CHRISTMAS_DRAW_PASSWORD";
 const DRAW_LOGIN_LIMIT_PROPERTY = "CHRISTMAS_DRAW_LOGIN_LIMIT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
 const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
-// The reserved number range used for the 100 practice registrations.
-const PRACTICE_PHONE_PATTERN = /^121255501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
 const DRAW_ADMIN_URL = "https://www.deiralahmar.com/admin";
 const DRAW_LOGIN_TTL = 300;
@@ -93,7 +91,6 @@ function drawAdminRequest_(params) {
     switch (params.adminAction) {
       case "state": return jsonResponse({ ok: true, state: getDrawState_(spreadsheet), googleOrganizer });
       case "draw": return jsonResponse({ ok: true, state: drawRegistrationWinner_(spreadsheet) });
-      case "practice": return jsonResponse({ ok: true, state: drawPracticeWinner_(spreadsheet) });
       default: return jsonResponse({ ok: false, code: "INVALID_ACTION" });
     }
   } catch (error) {
@@ -194,10 +191,6 @@ function appendDrawWinner_(history, winner) {
   history.appendRow([winner.code, winner.eligibleCount, new Date(winner.selectedAt)]);
 }
 
-function drawPracticeWinner_(spreadsheet) {
-  return withRegistrationLock(() => chooseDrawWinner_(drawEntryCodes_(spreadsheet, phone => PRACTICE_PHONE_PATTERN.test(phone))));
-}
-
 function chooseDrawWinner_(codes) {
   const eligibleCount = codes.length;
   if (eligibleCount === 0) return { eligibleCount, winner: null, preview: [] };
@@ -227,7 +220,7 @@ function requireDrawAdmin_() {
   return spreadsheet;
 }
 
-function drawEntryCodes_(spreadsheet, acceptsPhone = phone => !FICTIONAL_PHONE_PATTERN.test(phone)) {
+function drawEntryCodes_(spreadsheet) {
   const sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error("The Registrations tab is unavailable.");
   if (sheet.getLastRow() < 2) return [];
@@ -235,7 +228,7 @@ function drawEntryCodes_(spreadsheet, acceptsPhone = phone => !FICTIONAL_PHONE_P
   const { codesByPhone } = readRegistrationHistory_(sheet);
   const codes = [];
   for (const [phone, code] of codesByPhone) {
-    if (acceptsPhone(phone) && DRAW_CODE_PATTERN.test(code)) codes.push(code);
+    if (!FICTIONAL_PHONE_PATTERN.test(phone) && DRAW_CODE_PATTERN.test(code)) codes.push(code);
   }
   return codes;
 }
