@@ -16,6 +16,7 @@
       --muted: rgb(255 250 240 / 72%);
       --gold: #f2c96b;
       --line: rgb(255 245 225 / 24%);
+      --form-background: linear-gradient(145deg, rgb(255 255 255 / 8%), rgb(8 18 12 / 30%));
       --red: #d62b2b;
       --red-hover: #bf1f1f;
       --radius: 14px;
@@ -105,12 +106,9 @@
       grid-template-rows: auto minmax(0, 1fr) auto;
       gap: var(--space);
       padding: var(--card-padding);
-      overflow: hidden;
       border: 1px solid var(--line);
       border-radius: 30px;
-      background:
-        radial-gradient(ellipse at 50% -35%, rgb(242 201 107 / 18%), transparent 55%),
-        linear-gradient(150deg, rgb(43 62 50 / 85%), rgb(9 24 17 / 88%));
+      background: var(--form-background);
       box-shadow: inset 0 1px rgb(255 255 255 / 12%), 0 1.35rem 4rem rgb(0 0 0 / 52%);
       backdrop-filter: blur(16px);
     }
@@ -138,51 +136,26 @@
       background: repeating-linear-gradient(-45deg, var(--red) 0 6px, #fff 6px 12px);
     }
 
-    .ornament {
-      --ornament-color: #bf302e;
+    .draw-lights {
       position: absolute;
-      inset-block-start: calc(-1 * var(--card-padding));
-      inset-inline-start: 6%;
-      width: clamp(1rem, 3.6vw, 2rem);
-      height: clamp(1.65rem, 5.3dvh, 2.65rem);
-      background: linear-gradient(#e8cb88, #967543) center top / 1px 55% no-repeat;
+      z-index: 3;
+      inset: -1px;
+      width: calc(100% + 2px);
+      height: calc(100% + 2px);
+      overflow: visible;
       pointer-events: none;
     }
 
-    .ornament::before {
-      position: absolute;
-      inset: auto 35% 64%;
-      height: 0.27rem;
-      border-radius: 2px;
-      background: #cba465;
-      content: "";
+    .draw-lights > use {
+      transform-box: view-box;
+      transform-origin: 0 0;
     }
 
-    .ornament::after {
-      position: absolute;
-      inset: 36% 0 auto;
-      aspect-ratio: 1;
-      border: 1px solid rgb(255 234 186 / 58%);
-      border-radius: 50%;
-      background:
-        radial-gradient(circle at 30% 25%, rgb(255 250 215 / 65%), transparent 32%),
-        repeating-linear-gradient(-25deg, transparent 0 4px, rgb(255 220 155 / 38%) 4px 5px),
-        radial-gradient(circle at 35% 25%, var(--ornament-color), #11231b);
-      box-shadow: 0 0.25rem 0.6rem #0005;
-      content: "";
+    @media (prefers-reduced-motion: no-preference) {
+      .draw-lights > use { animation: light-glow 4s ease-in-out var(--light-delay, 0s) infinite alternate; }
     }
 
-    .ornament-right {
-      --ornament-color: #3f9369;
-      inset-inline: auto 6%;
-      height: clamp(1.9rem, 6.4dvh, 3.3rem);
-    }
-
-    .status, .draw-time {
-      margin: 0;
-      color: var(--muted);
-      font-weight: 500;
-    }
+    @keyframes light-glow { from { opacity: 0.65; } to { opacity: 1; } }
 
     .stage {
       --ticket-width: clamp(7.6rem, 37vw, 13rem);
@@ -190,27 +163,16 @@
       --ticket-gap: clamp(0.45rem, 1.5vw, 0.9rem);
       position: relative;
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
       align-items: center;
-      height: clamp(9rem, 38dvh, 18rem);
+      height: clamp(9rem, 36dvh, 18rem);
       padding-block: clamp(0.5rem, 1.9dvh, 1rem);
       gap: clamp(0.2rem, 0.8dvh, 0.5rem);
       overflow: hidden;
-      border: 1px solid rgb(242 201 107 / 36%);
+      border: 1px solid var(--line);
       border-radius: 21px;
-      background:
-        radial-gradient(ellipse at center, rgb(137 150 104 / 18%), transparent 75%),
-        repeating-linear-gradient(135deg, transparent 0 12px, rgb(230 213 159 / 3%) 12px 13px),
-        rgb(7 19 13 / 70%);
+      background: var(--form-background);
       text-align: center;
-    }
-
-    .stage[data-phase="won"] {
-      border-color: rgb(242 201 107 / 60%);
-      background:
-        radial-gradient(ellipse at 50% 50%, rgb(226 190 110 / 19%), transparent 62%),
-        repeating-linear-gradient(135deg, transparent 0 12px, rgb(230 213 159 / 3%) 12px 13px),
-        rgb(7 19 13 / 76%);
     }
 
     .reel-title {
@@ -277,9 +239,7 @@
     }
 
     .ticket {
-      --ticket-top: #335b43;
-      --ticket-bottom: #132f22;
-      --ticket-line: rgb(255 230 172 / 46%);
+      --ticket-line: var(--line);
       --notch: 0.5rem;
       position: relative;
       display: grid;
@@ -290,7 +250,7 @@
       overflow: hidden;
       border: 1px solid var(--ticket-line);
       border-radius: 12px;
-      background: linear-gradient(150deg, var(--ticket-top), var(--ticket-bottom));
+      background: var(--form-background);
       mask-image: radial-gradient(circle at 0 50%, transparent var(--notch), #000 calc(var(--notch) + 1px)),
         radial-gradient(circle at 100% 50%, transparent var(--notch), #000 calc(var(--notch) + 1px));
       mask-composite: intersect;
@@ -310,47 +270,23 @@
       pointer-events: none;
     }
 
-    .reel-item:nth-child(3n + 2) { --ticket-top: #963436; --ticket-bottom: #4b151a; }
-    .reel-item:nth-child(3n) { --ticket-top: #574936; --ticket-bottom: #35251d; }
     .ticket span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .waiting-tickets, .winning-code {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      place-items: center;
-    }
-
-    .waiting-tickets { width: var(--ticket-width); height: var(--ticket-height); color: var(--gold); }
-    .waiting-tickets::before, .waiting-tickets::after {
-      position: absolute;
-      inset: 0;
-      border: 1px solid rgb(242 201 107 / 32%);
-      border-radius: 12px;
-      background: linear-gradient(145deg, #622829, #38181a);
-      box-shadow: 0 0.25rem 0.5rem #0003;
-      content: "";
-    }
-
-    .waiting-tickets::before { transform: rotate(-10deg) translateX(-0.6rem); }
-    .waiting-tickets::after { transform: rotate(10deg) translateX(0.6rem); }
-    .waiting-tickets .ticket { z-index: 1; }
-    .stage[data-phase="preparing"] .waiting-tickets { animation: waiting 1.15s ease-in-out infinite alternate; }
-    @keyframes waiting { to { transform: translateY(-0.22rem); filter: brightness(1.2); } }
 
     .winning-code {
       --ticket-width: clamp(9.25rem, 47vw, 17rem);
       --ticket-height: clamp(3.4rem, 15dvh, 7rem);
-      filter: drop-shadow(0 0.45rem 0.8rem #110b0480) drop-shadow(0 0 1.05rem #f2c96b33);
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 0.25rem 0.65rem #0005);
     }
 
     .winning-code .ticket {
-      --ticket-top: #fff1bd;
-      --ticket-bottom: #e7b956;
-      --ticket-line: rgb(94 43 21 / 59%);
+      --ticket-line: rgb(242 201 107 / 55%);
       --notch: 0.62rem;
       container-type: inline-size;
-      color: #352316;
+      color: var(--gold);
       font-size: clamp(1.65rem, min(7.9vw, 7.5dvh), 3.4rem);
     }
 
@@ -360,65 +296,11 @@
       overflow-wrap: anywhere;
     }
 
-    .winning-code::before, .winning-code::after {
-      position: absolute;
-      top: 50%;
-      color: var(--gold);
-      font-size: clamp(1.05rem, 3.5vw, 1.85rem);
-      line-height: 1;
-      transform: translateY(-50%);
-      content: "✦";
-    }
-
-    .winning-code::before { right: calc(100% + clamp(0.6rem, 3vw, 1.5rem)); }
-    .winning-code::after { left: calc(100% + clamp(0.6rem, 3vw, 1.5rem)); }
     .stage.is-revealing .winning-code { animation: reveal 660ms cubic-bezier(0.19, 1, 0.25, 1) both; }
-    .stage.is-revealing .winning-code::before, .stage.is-revealing .winning-code::after {
-      animation: star-reveal 1.1s 140ms ease-out both;
-    }
 
     @keyframes reveal {
       from { opacity: 0; transform: translateY(0.55rem) scale(0.86); }
       to { opacity: 1; transform: none; }
-    }
-
-    @keyframes star-reveal {
-      from { opacity: 0; transform: translateY(-50%) scale(0.25) rotate(-50deg); }
-      52% { opacity: 1; transform: translateY(-50%) scale(1.22) rotate(0); }
-      to { opacity: 1; transform: translateY(-50%) scale(1) rotate(0); }
-    }
-
-    .spin-timing {
-      display: flex;
-      align-items: center;
-      gap: 0.7rem;
-      width: min(72%, 22rem);
-      justify-self: center;
-      visibility: hidden;
-      color: var(--gold);
-      font-size: clamp(0.68rem, 2.4vw, 0.8rem);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .stage[data-phase="spinning"] .spin-timing { visibility: visible; }
-    .countdown { width: 3.3ch; text-align: end; }
-    .progress-track { flex: 1; height: 0.32rem; overflow: hidden; border-radius: 999px; background: #fff2; }
-    .progress-fill {
-      display: block;
-      height: 100%;
-      background: repeating-linear-gradient(-45deg, #c72c2e 0 5px, #fff0ce 5px 10px);
-      clip-path: inset(0 100% 0 0);
-    }
-
-    .actions {
-      display: grid;
-      grid-template-rows: auto minmax(1lh, auto) minmax(1lh, auto);
-      justify-items: center;
-      gap: clamp(0.25rem, 1dvh, 0.55rem);
-      font-size: clamp(0.76rem, 2.6vw, 0.875rem);
-      line-height: 1.5;
-      text-align: center;
     }
 
     button {
@@ -444,27 +326,23 @@
     .draw-button:hover:not(:disabled) { background: var(--red-hover); }
     .draw-button:active:not(:disabled) { transform: scale(0.985); }
     .draw-button:disabled { opacity: 0.67; cursor: default; }
-    .draw-card:has(.stage[data-phase="spinning"]) .status {
+    .status {
       position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+      inset: auto 0.75rem 0.65rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(0.75rem, 2.6vw, 0.875rem);
+      overflow-wrap: anywhere;
     }
     .status[data-error] { color: #ffb9a9; }
-    .status { overflow-wrap: anywhere; }
-    .draw-time { color: var(--gold); }
 
     @media (max-width: 63.99rem), (max-aspect-ratio: 5/4) {
       .backdrop { background-image: url("/assets/background-mobile-poster.jpg"); }
     }
 
     @media (max-height: 29rem) {
-      .actions { line-height: 1.25; }
       .draw-card { border-radius: 20px; }
       .stage { height: clamp(6.8rem, 40dvh, 11rem); border-radius: 15px; }
-      .spin-timing { font-size: 0.65rem; }
     }
 
     @media (max-height: 23rem) {
@@ -476,10 +354,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .backdrop video, .snowfall { display: none; }
-      .stage[data-phase="preparing"] .waiting-tickets,
-      .stage.is-revealing .winning-code,
-      .stage.is-revealing .winning-code::before,
-      .stage.is-revealing .winning-code::after { animation: none; }
+      .stage.is-revealing .winning-code { animation: none; }
     }
   </style>
 </head>
@@ -497,51 +372,75 @@
     </header>
 
     <section class="draw-card" aria-labelledby="draw-title">
+      <svg class="draw-lights" aria-hidden="true">
+        <defs>
+          <filter id="draw-light-glow" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="1.85"/>
+          </filter>
+          <g id="draw-light-bulb">
+            <ellipse cy="-3.6" rx="2.7" ry="2.95" fill="currentColor" opacity="0.95" filter="url(#draw-light-glow)"/>
+            <rect x="-1.6" y="-1.25" width="3.2" height="3.1" rx="0.7" fill="#315f45" stroke="#142c20" stroke-width="0.5"/>
+            <path d="M-1.3,-1 C-3,-3 -1.6,-5.6 0,-6.4 C1.6,-5.6 3,-3 1.3,-1 Z" fill="currentColor" stroke="#322b30" stroke-width="0.45"/>
+            <path d="M-0.95,-2.3 Q-1.3,-3.4 -0.5,-4.45" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="0.55" stroke-linecap="round"/>
+          </g>
+        </defs>
+        <use href="#draw-light-bulb" color="#ff7778" style="transform: translate(12%, 1px) rotate(-12deg); --light-delay: -0.00s"/>
+        <use href="#draw-light-bulb" color="#ffd480" style="transform: translate(23%, 1px) rotate(6deg); --light-delay: -0.55s"/>
+        <use href="#draw-light-bulb" color="#8ee3b5" style="transform: translate(34%, 1px) rotate(-3deg); --light-delay: -1.10s"/>
+        <use href="#draw-light-bulb" color="#89c9ff" style="transform: translate(45%, 1px) rotate(9deg); --light-delay: -1.65s"/>
+        <use href="#draw-light-bulb" color="#e8a8ff" style="transform: translate(55%, 1px) rotate(-7deg); --light-delay: -2.20s"/>
+        <use href="#draw-light-bulb" color="#f99382" style="transform: translate(66%, 1px) rotate(7deg); --light-delay: -2.75s"/>
+        <use href="#draw-light-bulb" color="#b4a8ff" style="transform: translate(77%, 1px) rotate(-6deg); --light-delay: -3.30s"/>
+        <use href="#draw-light-bulb" color="#ffad73" style="transform: translate(88%, 1px) rotate(10deg); --light-delay: -0.00s"/>
+        <use href="#draw-light-bulb" color="#8fdef2" style="transform: translate(calc(100% - 1px), 19%) rotate(84deg); --light-delay: -0.55s"/>
+        <use href="#draw-light-bulb" color="#fff0be" style="transform: translate(calc(100% - 1px), 34%) rotate(100deg); --light-delay: -1.10s"/>
+        <use href="#draw-light-bulb" color="#ffa8bf" style="transform: translate(calc(100% - 1px), 50%) rotate(86deg); --light-delay: -1.65s"/>
+        <use href="#draw-light-bulb" color="#bfea86" style="transform: translate(calc(100% - 1px), 66%) rotate(96deg); --light-delay: -2.20s"/>
+        <use href="#draw-light-bulb" color="#ffe2a0" style="transform: translate(calc(100% - 1px), 81%) rotate(87deg); --light-delay: -2.75s"/>
+        <use href="#draw-light-bulb" color="#ff7778" style="transform: translate(88%, calc(100% - 1px)) rotate(171deg); --light-delay: -3.30s"/>
+        <use href="#draw-light-bulb" color="#ffd480" style="transform: translate(77%, calc(100% - 1px)) rotate(184deg); --light-delay: -0.00s"/>
+        <use href="#draw-light-bulb" color="#8ee3b5" style="transform: translate(66%, calc(100% - 1px)) rotate(173deg); --light-delay: -0.55s"/>
+        <use href="#draw-light-bulb" color="#89c9ff" style="transform: translate(55%, calc(100% - 1px)) rotate(188deg); --light-delay: -1.10s"/>
+        <use href="#draw-light-bulb" color="#e8a8ff" style="transform: translate(45%, calc(100% - 1px)) rotate(176deg); --light-delay: -1.65s"/>
+        <use href="#draw-light-bulb" color="#f99382" style="transform: translate(34%, calc(100% - 1px)) rotate(183deg); --light-delay: -2.20s"/>
+        <use href="#draw-light-bulb" color="#b4a8ff" style="transform: translate(23%, calc(100% - 1px)) rotate(174deg); --light-delay: -2.75s"/>
+        <use href="#draw-light-bulb" color="#ffad73" style="transform: translate(12%, calc(100% - 1px)) rotate(168deg); --light-delay: -3.30s"/>
+        <use href="#draw-light-bulb" color="#8fdef2" style="transform: translate(1px, 81%) rotate(-98deg); --light-delay: -0.00s"/>
+        <use href="#draw-light-bulb" color="#fff0be" style="transform: translate(1px, 66%) rotate(-84deg); --light-delay: -0.55s"/>
+        <use href="#draw-light-bulb" color="#ffa8bf" style="transform: translate(1px, 50%) rotate(-96deg); --light-delay: -1.10s"/>
+        <use href="#draw-light-bulb" color="#bfea86" style="transform: translate(1px, 34%) rotate(-86deg); --light-delay: -1.65s"/>
+        <use href="#draw-light-bulb" color="#ffe2a0" style="transform: translate(1px, 19%) rotate(-97deg); --light-delay: -2.20s"/>
+      </svg>
       <header class="draw-header">
-        <span class="ornament" aria-hidden="true"></span>
-        <span class="ornament ornament-right" aria-hidden="true"></span>
         <h1 id="draw-title">Christmas Draw</h1>
         <span class="candy-stripe" aria-hidden="true"></span>
       </header>
 
       <div class="stage" id="stage" data-phase="ready">
         <p class="reel-title" id="reel-title">Winner code</p>
-        <div class="reel">
+        <div class="reel" aria-live="polite" aria-atomic="true">
           <div class="reel-selection" aria-hidden="true"></div>
           <div class="reel-crop" aria-hidden="true">
             <div class="reel-track" id="reel-track" dir="ltr" hidden></div>
-          </div>
-          <div class="waiting-tickets" id="waiting-tickets" aria-hidden="true">
-            <span class="ticket">✦</span>
           </div>
           <strong class="winning-code" id="winning-code" dir="ltr" hidden>
             <span class="ticket"><span id="code-value"></span></span>
           </strong>
         </div>
-        <div class="spin-timing" aria-hidden="true">
-          <span class="progress-track"><span class="progress-fill" id="progress-fill"></span></span>
-          <span class="countdown" id="countdown">10s</span>
-        </div>
+        <p class="status" id="status" role="status"></p>
       </div>
-      <div class="actions">
-        <button class="draw-button" id="draw" type="button" disabled>Shuffle</button>
-        <p class="status" id="status" role="status" aria-live="polite">Loading the draw…</p>
-        <time class="draw-time" id="draw-time" hidden></time>
-      </div>
+      <button class="draw-button" id="draw" type="button" disabled>Shuffle</button>
     </section>
   </main>
   <!-- draw-state -->
   <script>
     const ui = Object.fromEntries([
-      "stage", "reel-title", "reel-track", "waiting-tickets", "winning-code", "code-value",
-      "progress-fill", "countdown", "draw", "status", "draw-time", "backdrop-video",
+      "stage", "reel-title", "reel-track", "winning-code", "code-value",
+      "draw", "status", "backdrop-video",
     ].map(id => [id, document.getElementById(id)]));
 
     const SHUFFLE_DURATION = 10_000;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const timeFormat = new Intl.DateTimeFormat("en", {
-      dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut",
-    });
     let officialDraw = null;
 
     function syncBackdrop() {
@@ -573,28 +472,14 @@
       ui.draw.textContent = state.winner ? "Shuffle again" : "Shuffle";
       ui["reel-track"].hidden = true;
       ui["reel-track"].replaceChildren();
-      ui["waiting-tickets"].hidden = Boolean(state.winner);
-      ui["winning-code"].hidden = !state.winner;
-      ui["draw-time"].hidden = true;
       ui.stage.classList.toggle("is-revealing", animate);
-      const emptyMessage = "No registrations are available for the draw yet.";
-
-      if (!state.winner) {
-        ui.stage.dataset.phase = "ready";
-        ui["reel-title"].textContent = "Winner code";
-        ui["code-value"].textContent = "";
-        status(state.eligibleCount ? "" : emptyMessage);
-        return;
-      }
-
-      ui.stage.dataset.phase = "won";
-      ui["reel-title"].textContent = "Winning code";
-      ui["code-value"].style.setProperty("--code-length", state.winner.code.length);
-      ui["code-value"].textContent = state.winner.code;
-      status(state.eligibleCount ? `Winner ${state.winner.code} recorded.` : emptyMessage);
-      ui["draw-time"].dateTime = state.winner.selectedAt;
-      ui["draw-time"].textContent = `${timeFormat.format(new Date(state.winner.selectedAt))} · Beirut time`;
-      ui["draw-time"].hidden = false;
+      const code = state.winner?.code ?? "";
+      ui.stage.dataset.phase = code ? "won" : "ready";
+      ui["reel-title"].textContent = code ? "Winning code" : "Winner code";
+      ui["code-value"].style.setProperty("--code-length", code.length || 1);
+      ui["code-value"].textContent = code;
+      ui["winning-code"].hidden = !code;
+      status(state.eligibleCount ? "" : "No registrations are available for the draw yet.");
     }
 
     async function loadDraw() {
@@ -621,7 +506,6 @@
         return ticket;
       }));
 
-      ui["waiting-tickets"].hidden = true;
       track.hidden = false;
       const centerTicket = index => `translateX(calc(-${index + 0.5} * var(--ticket-width) - ${index} * var(--ticket-gap)))`;
       return track.animate([
@@ -634,62 +518,29 @@
       });
     }
 
-    function runCountdown() {
-      const started = performance.now();
-      let lastSecond = 0;
-      return new Promise(resolve => {
-        function update(now) {
-          const progress = Math.max(0, Math.min(1, (now - started) / SHUFFLE_DURATION));
-          const secondsLeft = Math.ceil((1 - progress) * SHUFFLE_DURATION / 1_000);
-          if (secondsLeft !== lastSecond) {
-            ui.countdown.textContent = `${secondsLeft}s`;
-            lastSecond = secondsLeft;
-          }
-          ui["progress-fill"].style.clipPath = `inset(0 ${100 * (1 - progress)}% 0 0)`;
-          if (progress < 1) requestAnimationFrame(update);
-          else resolve();
-        }
-        requestAnimationFrame(update);
-      });
-    }
-
     async function spin(state) {
-      ui.countdown.textContent = "10s";
-      ui["progress-fill"].style.clipPath = "inset(0 100% 0 0)";
+      const animation = animateTickets(state);
+      if (!animation) return;
       ui.stage.dataset.phase = "spinning";
       ui["reel-title"].textContent = "Shuffling tickets";
-      status("The winner will be revealed in 10 seconds.");
-      const animation = animateTickets(state);
-      try {
-        await Promise.all([runCountdown(), animation?.finished]);
-      } finally {
-        animation?.cancel();
-      }
-    }
-
-    function beginSpin() {
-      ui.draw.disabled = true;
-      ui.draw.textContent = "Preparing draw…";
-      ui.stage.dataset.phase = "preparing";
-      ui.stage.classList.remove("is-revealing");
-      ui["reel-title"].textContent = "Preparing tickets";
       ui["winning-code"].hidden = true;
-      ui["waiting-tickets"].hidden = false;
-      ui["draw-time"].hidden = true;
-      status("");
+      try {
+        await animation.finished;
+      } finally {
+        animation.cancel();
+      }
     }
 
     ui.draw.addEventListener("click", async () => {
       if (ui.draw.disabled) return;
-      beginSpin();
+      ui.draw.disabled = true;
+      ui.stage.classList.remove("is-revealing");
+      status("");
 
       try {
         const state = await request("draw");
         const drawn = state.eligibleCount > 0 && Boolean(state.winner);
-        if (drawn) {
-          ui.draw.textContent = "Shuffling…";
-          await spin(state);
-        }
+        if (drawn) await spin(state);
         showDraw(state, { animate: drawn });
       } catch {
         showDraw(officialDraw);
