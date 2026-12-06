@@ -88,6 +88,18 @@
       font-weight: 600;
     }
 
+    .access a { color: inherit; }
+
+    .sign-out { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+    .sign-out button {
+      padding: 0.25rem 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgb(8 18 12 / 78%);
+      color: var(--ink);
+      font-size: 0.8125rem;
+    }
+
     .draw-card {
       --card-padding: clamp(0.75rem, 2.6dvh, 1.65rem);
       display: grid;
@@ -299,7 +311,8 @@
   <main class="layout">
     <header class="brand-bar">
       <img class="brand" src="/assets/logo.png" width="588" height="453" alt="بالضيعة أحلى" lang="ar">
-      <span class="access" id="access" hidden>Organizer access</span>
+      <form class="sign-out" action="/admin/logout" method="post"><button type="submit">Sign out</button></form>
+      <span class="access" id="access" hidden><!-- organizer-access --></span>
     </header>
 
     <section class="draw-card" aria-labelledby="draw-title">

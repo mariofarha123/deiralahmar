@@ -1,4 +1,6 @@
 const DRAW_RESULT_PROPERTY = "CHRISTMAS_DRAW_RESULT";
+const DRAW_PASSWORD_PROPERTY = "CHRISTMAS_DRAW_PASSWORD";
+const DRAW_LOGIN_LIMIT_PROPERTY = "CHRISTMAS_DRAW_LOGIN_LIMIT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
 const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
@@ -6,6 +8,8 @@ const DRAW_ADMIN_URL = "https://www.deiralahmar.com/admin";
 const DRAW_LOGIN_TTL = 300;
 const DRAW_SESSION_TTL = 21600;
 const DRAW_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
+const DRAW_MAX_LOGIN_FAILURES = 8;
+const DRAW_LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 function doGet(e) {
   const state = e?.parameter?.adminState ?? "";
@@ -39,26 +43,51 @@ function drawAdminRequest_(params) {
   const denied = { ok: false, code: "UNAUTHORIZED" };
   try {
     const cache = CacheService.getScriptCache();
+    const properties = PropertiesService.getScriptProperties();
+    const credential = drawPassword_(properties);
+    if (params.adminAction === "passwordInfo") {
+      const limit = drawLoginLimit_(properties, Date.now());
+      return jsonResponse({ ok: true, salt: credential?.salt ?? "", limited: limit.failures >= DRAW_MAX_LOGIN_FAILURES });
+    }
+    if (params.adminAction === "login") return jsonResponse(verifyDrawPassword_(params, cache, properties, denied));
     if (params.adminAction === "exchange") {
       if (!DRAW_TOKEN_PATTERN.test(params.state) || !DRAW_TOKEN_PATTERN.test(params.code)) return jsonResponse(denied);
       const key = `draw-login:${params.code}`;
       if (cache.get(key) !== params.state) return jsonResponse(denied);
       return withRegistrationLock(() => {
         if (cache.get(key) !== params.state) return jsonResponse(denied);
-        const session = newDrawToken_();
-        cache.put(`draw-session:${session}`, "organizer", DRAW_SESSION_TTL);
+        const session = createDrawSession_(cache, "organizer");
         cache.remove(key);
-        return jsonResponse({ ok: true, session, maxAge: DRAW_SESSION_TTL });
+        return jsonResponse(session);
       });
     }
 
-    if (!DRAW_TOKEN_PATTERN.test(params.session) || cache.get(`draw-session:${params.session}`) !== "organizer") {
-      return jsonResponse(denied);
+    if (!DRAW_TOKEN_PATTERN.test(params.session)) return jsonResponse(denied);
+    const sessionKey = `draw-session:${params.session}`;
+    const kind = cache.get(sessionKey);
+    const googleOrganizer = kind === "organizer";
+    if (!googleOrganizer && (!credential || kind !== `password:${credential.salt}`)) return jsonResponse(denied);
+
+    if (params.adminAction === "logout") {
+      cache.remove(sessionKey);
+      return jsonResponse({ ok: true });
+    }
+    if (params.adminAction === "passwordSetup" || params.adminAction === "passwordSet") {
+      if (!googleOrganizer) return jsonResponse(denied);
+      if (params.adminAction === "passwordSetup") return jsonResponse({ ok: true });
+      if (!DRAW_TOKEN_PATTERN.test(params.salt) || !DRAW_TOKEN_PATTERN.test(params.proof)) return jsonResponse(denied);
+      return withRegistrationLock(() => {
+        if (cache.get(sessionKey) !== "organizer") return jsonResponse(denied);
+        properties.setProperty(DRAW_PASSWORD_PROPERTY, JSON.stringify({ salt: params.salt, digest: drawPasswordDigest_(params.proof) }));
+        properties.deleteProperty(DRAW_LOGIN_LIMIT_PROPERTY);
+        cache.remove(sessionKey);
+        return jsonResponse({ ok: true });
+      });
     }
 
     const spreadsheet = registrationSpreadsheet_();
     switch (params.adminAction) {
-      case "state": return jsonResponse({ ok: true, state: getDrawState_(spreadsheet) });
+      case "state": return jsonResponse({ ok: true, state: getDrawState_(spreadsheet), googleOrganizer });
       case "draw": return jsonResponse({ ok: true, state: drawRegistrationWinner_(spreadsheet) });
       default: return jsonResponse({ ok: false, code: "INVALID_ACTION" });
     }
@@ -66,6 +95,50 @@ function drawAdminRequest_(params) {
     console.error(error);
     return jsonResponse({ ok: false, code: "DRAW_UNAVAILABLE" });
   }
+}
+
+function createDrawSession_(cache, kind) {
+  const session = newDrawToken_();
+  cache.put(`draw-session:${session}`, kind, DRAW_SESSION_TTL);
+  return { ok: true, session, maxAge: DRAW_SESSION_TTL };
+}
+
+function drawPassword_(properties) {
+  const value = properties.getProperty(DRAW_PASSWORD_PROPERTY);
+  return value ? JSON.parse(value) : null;
+}
+
+function drawPasswordDigest_(proof) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, proof)
+    .map(byte => (byte & 255).toString(16).padStart(2, "0")).join("");
+}
+
+function drawLoginLimit_(properties, now) {
+  const saved = properties.getProperty(DRAW_LOGIN_LIMIT_PROPERTY);
+  const previous = saved ? JSON.parse(saved) : null;
+  return previous && previous.resetAt > now ? previous : { failures: 0, resetAt: now + DRAW_LOGIN_WINDOW_MS };
+}
+
+function verifyDrawPassword_(params, cache, properties, denied) {
+  if (!DRAW_TOKEN_PATTERN.test(params.salt) || !DRAW_TOKEN_PATTERN.test(params.proof)) return denied;
+  return withRegistrationLock(() => {
+    const credential = drawPassword_(properties);
+    if (!credential || params.salt !== credential.salt) return denied;
+
+    const limit = drawLoginLimit_(properties, Date.now());
+    if (limit.failures >= DRAW_MAX_LOGIN_FAILURES) return { ok: false, code: "RATE_LIMITED" };
+
+    const candidate = drawPasswordDigest_(params.proof);
+    let difference = 0;
+    for (let i = 0; i < candidate.length; i++) difference |= candidate.charCodeAt(i) ^ credential.digest.charCodeAt(i);
+    if (difference !== 0) {
+      limit.failures += 1;
+      properties.setProperty(DRAW_LOGIN_LIMIT_PROPERTY, JSON.stringify(limit));
+      return denied;
+    }
+    properties.deleteProperty(DRAW_LOGIN_LIMIT_PROPERTY);
+    return createDrawSession_(cache, `password:${credential.salt}`);
+  });
 }
 
 function getDrawState_(spreadsheet) {
