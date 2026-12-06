@@ -112,9 +112,9 @@ function returnToSignIn(res) {
   return redirect(res, "/admin");
 }
 
-function startSession(res, result) {
+function startSession(res, result, destination = "/admin") {
   res.setHeader("Set-Cookie", [cookie(LOGIN_COOKIE, "", 0), cookie(SESSION_COOKIE, result.session, result.maxAge)]);
-  return redirect(res, "/admin");
+  return redirect(res, destination);
 }
 
 function json(res, status, data) {
@@ -160,7 +160,7 @@ module.exports = async function admin(req, res) {
       if (!TOKEN.test(state) || !TOKEN.test(code) || state !== readCookie(req, LOGIN_COOKIE)) return redirect(res, "/admin?expired=1");
       const result = await requestRegistration("exchange", { state, code });
       if (!result.ok || !TOKEN.test(result.session)) return redirect(res, "/admin?expired=1");
-      return startSession(res, result);
+      return startSession(res, result, "/admin/password");
     }
 
     const session = readCookie(req, SESSION_COOKIE);
@@ -210,9 +210,7 @@ module.exports = async function admin(req, res) {
 
     const page = await readFile(path.join(process.cwd(), "server", "admin.html"), "utf8");
     const state = JSON.stringify(result.state).replace(/</g, "\\u003c");
-    const organizerLink = result.googleOrganizer ? '<a href="/admin/password">Set password</a>' : "Organizer access";
-    return html(res, page.replace("<!-- organizer-access -->", organizerLink)
-      .replace("<!-- draw-state -->", `<script type="application/json" id="draw-state">${state}</script>`));
+    return html(res, page.replace("<!-- draw-state -->", `<script type="application/json" id="draw-state">${state}</script>`));
   } catch {
     console.error("Organizer request failed.", action);
     return json(res, 502, { error: "The registration service is temporarily unavailable." });
