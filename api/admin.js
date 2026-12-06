@@ -96,6 +96,22 @@ async function passwordProof(credentials, salt) {
   return value.toString("hex");
 }
 
+async function saveOrganizerPassword(session, credentials) {
+  const salt = randomBytes(32).toString("hex");
+  const proof = await passwordProof(credentials, salt);
+  const result = await requestRegistration("passwordSet", { session, salt, proof }).catch(() => null);
+  if (result?.ok) return true;
+
+  // The script can store the password before the request loses its response.
+  const current = await requestRegistration("passwordInfo").catch(() => null);
+  return current?.ok && (current.salt === salt || (result?.code === "UNAUTHORIZED" && TOKEN.test(current.salt)));
+}
+
+function returnToSignIn(res) {
+  res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, "", 0));
+  return redirect(res, "/admin");
+}
+
 function startSession(res, result) {
   res.setHeader("Set-Cookie", [cookie(LOGIN_COOKIE, "", 0), cookie(SESSION_COOKIE, result.session, result.maxAge)]);
   return redirect(res, "/admin");
@@ -174,16 +190,14 @@ module.exports = async function admin(req, res) {
 
     if (action === "password") {
       const permission = await requestRegistration("passwordSetup", { session });
+      if (req.method === "POST" && permission.code === "UNAUTHORIZED") return returnToSignIn(res);
       if (!permission.ok) return authPage(res, { heading: "Set admin password", content: '<p>Use the organizer’s Google account to manage the password.</p><p><a href="/admin/recover">Recover access with Google</a></p>', status: 403 });
       if (req.method === "GET") return passwordSetup(res);
       const credentials = readCredentials(req.body);
       if (!credentials) return passwordSetup(res, `Use a 3–40 character username and a password of at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
       if (credentials.password !== req.body.confirm) return passwordSetup(res, "The passwords don’t match.", 400);
-      const salt = randomBytes(32).toString("hex");
-      const result = await requestRegistration("passwordSet", { session, salt, proof: await passwordProof(credentials, salt) });
-      if (!result.ok) throw new Error("The organizer password could not be saved.");
-      res.setHeader("Set-Cookie", cookie(SESSION_COOKIE, "", 0));
-      return redirect(res, "/admin");
+      if (await saveOrganizerPassword(session, credentials)) return returnToSignIn(res);
+      return passwordSetup(res, "We couldn’t confirm the password was saved. Try signing in, or try setup again.", 502);
     }
 
     const result = await requestRegistration(action === "draw" ? "draw" : "state", { session });
