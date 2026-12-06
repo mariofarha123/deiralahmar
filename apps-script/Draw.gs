@@ -2,22 +2,73 @@ const DRAW_RESULT_PROPERTY = "CHRISTMAS_DRAW_RESULT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
 const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
+const DRAW_ADMIN_URL = "https://deiralahmar.vercel.app/admin";
+const DRAW_LOGIN_TTL = 300;
+const DRAW_SESSION_TTL = 21600;
+const DRAW_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 
-function doGet() {
+function doGet(e) {
+  const state = e?.parameter?.adminState ?? "";
+  if (!DRAW_TOKEN_PATTERN.test(state)) {
+    return ContentService.createTextOutput(`Open Christmas Draw at ${DRAW_ADMIN_URL}`);
+  }
+
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   try {
     requireDrawAdmin_();
-    return HtmlService.createHtmlOutputFromFile("Admin")
-      .setTitle("Christmas Draw | Deir El Ahmar")
-      .addMetaTag("viewport", "width=device-width, initial-scale=1, viewport-fit=cover");
+    const code = newDrawToken_();
+    CacheService.getScriptCache().put(`draw-login:${code}`, state, DRAW_LOGIN_TTL);
+    return drawSignInPage_(`${DRAW_ADMIN_URL}/session?state=${state}&amp;code=${code}`, "Continue to Christmas Draw");
   } catch (error) {
     console.error(error);
-    return ContentService.createTextOutput("Open the draw with the Google account that owns the registration spreadsheet.");
+    return ContentService.createTextOutput(`Start at ${DRAW_ADMIN_URL} and sign in with the Google account that owns the registration spreadsheet.`);
   }
 }
 
-function getDrawState() {
-  const spreadsheet = requireDrawAdmin_();
+function drawSignInPage_(href, label) {
+  return HtmlService.createHtmlOutput(`<!doctype html><html lang="en"><body style="color-scheme:dark;background:#101a14;color:#fffaf0;font:16px system-ui;text-align:center;padding:4rem 1rem"><h1>Christmas Draw</h1><a style="color:#f2c96b" href="${href}" target="_blank" rel="noopener noreferrer">${label}</a></body></html>`)
+    .setTitle("Christmas Draw sign-in")
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+
+function newDrawToken_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+}
+
+function drawAdminRequest_(params) {
+  const denied = { ok: false, code: "UNAUTHORIZED" };
+  try {
+    const cache = CacheService.getScriptCache();
+    if (params.adminAction === "exchange") {
+      if (!DRAW_TOKEN_PATTERN.test(params.state) || !DRAW_TOKEN_PATTERN.test(params.code)) return jsonResponse(denied);
+      const key = `draw-login:${params.code}`;
+      if (cache.get(key) !== params.state) return jsonResponse(denied);
+      return withRegistrationLock(() => {
+        if (cache.get(key) !== params.state) return jsonResponse(denied);
+        const session = newDrawToken_();
+        cache.put(`draw-session:${session}`, "organizer", DRAW_SESSION_TTL);
+        cache.remove(key);
+        return jsonResponse({ ok: true, session, maxAge: DRAW_SESSION_TTL });
+      });
+    }
+
+    if (!DRAW_TOKEN_PATTERN.test(params.session) || cache.get(`draw-session:${params.session}`) !== "organizer") {
+      return jsonResponse(denied);
+    }
+
+    const spreadsheet = registrationSpreadsheet_();
+    switch (params.adminAction) {
+      case "state": return jsonResponse({ ok: true, state: getDrawState_(spreadsheet) });
+      case "draw": return jsonResponse({ ok: true, state: drawRegistrationWinner_(spreadsheet) });
+      default: return jsonResponse({ ok: false, code: "INVALID_ACTION" });
+    }
+  } catch (error) {
+    console.error(error);
+    return jsonResponse({ ok: false, code: "DRAW_UNAVAILABLE" });
+  }
+}
+
+function getDrawState_(spreadsheet) {
   return withRegistrationLock(() => savedDrawState_(PropertiesService.getScriptProperties()) ?? {
     eligibleCount: drawEntryCodes_(spreadsheet).length,
     winner: null,
@@ -25,8 +76,7 @@ function getDrawState() {
   });
 }
 
-function drawRegistrationWinner() {
-  const spreadsheet = requireDrawAdmin_();
+function drawRegistrationWinner_(spreadsheet) {
   return withRegistrationLock(() => {
     const properties = PropertiesService.getScriptProperties();
     const saved = savedDrawState_(properties);

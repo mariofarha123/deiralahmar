@@ -22,6 +22,7 @@ function backfillRegistrationCodes() {
 
 function doPost(e) {
   const params = e?.parameter ?? {};
+  if (params.adminAction) return drawAdminRequest_(params);
   if (REQUIRED_FIELDS.some((field) => !params[field])) {
     return jsonResponse({ ok: false, error: "Missing required fields" });
   }

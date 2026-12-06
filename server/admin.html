@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <base target="_top">
   <title>Christmas Draw | Deir El Ahmar</title>
   <link rel="icon" href="https://deiralahmar.vercel.app/assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -331,6 +330,7 @@
       </div>
     </section>
   </main>
+  <!-- draw-state -->
   <script>
     const ui = Object.fromEntries([
       "access", "entry-count", "entry-label", "refresh", "stage", "reel-title",
@@ -355,12 +355,11 @@
     document.addEventListener("visibilitychange", syncBackdrop);
     syncBackdrop();
 
-    function request(method) {
-      return new Promise((resolve, reject) => {
-        const runner = window.google?.script?.run;
-        if (!runner) return reject(new Error("Organizer sign-in required."));
-        runner.withSuccessHandler(resolve).withFailureHandler(reject)[method]();
-      });
+    async function request(action) {
+      const response = await fetch(`/admin/${action}`, { method: action === "draw" ? "POST" : "GET" });
+      if (response.status === 401) window.location.replace("/admin");
+      if (!response.ok) throw new Error("The draw request could not be completed.");
+      return response.json();
     }
 
     function status(message, error = false) {
@@ -409,7 +408,7 @@
       ui.draw.disabled = true;
       status("Loading eligible codes…");
       try {
-        showDraw(await request("getDrawState"));
+        showDraw(await request("state"));
       } catch {
         ui.refresh.disabled = false;
         status("Unable to load the draw. Open it with the organizer’s Google account and try again.", true);
@@ -461,7 +460,7 @@
       status(savedDraw ? "Replaying the saved draw…" : "Selecting one winner…");
 
       try {
-        const state = savedDraw ?? await request("drawRegistrationWinner");
+        const state = savedDraw ?? await request("draw");
         if (state.winner) await spin(state);
         showDraw(state, true);
       } catch {
@@ -479,7 +478,9 @@
       }
     });
 
-    loadDraw();
+    const initialState = document.getElementById("draw-state");
+    if (initialState) showDraw(JSON.parse(initialState.textContent));
+    else loadDraw();
   </script>
 </body>
 </html>
