@@ -9,6 +9,7 @@ const LOGIN_COOKIE = "__Host-draw-login";
 const SESSION_COOKIE = "__Host-draw-session";
 const TOKEN = /^[a-f0-9]{64}$/;
 const USERNAME = /^[a-z0-9._-]{3,40}$/;
+const MIN_PASSWORD_LENGTH = 5;
 const scryptAsync = promisify(scrypt);
 
 function cookie(name, value, maxAge) {
@@ -75,7 +76,7 @@ async function showSignIn(res, error = "") {
 function passwordSetup(res, error = "", status = 200) {
   authPage(res, {
     heading: "Set admin password",
-    content: `<p>Choose a username and a password of at least 14 characters for Christmas Draw.</p><form action="/admin/password" method="post"><label>Username<input name="username" autocomplete="username" autocapitalize="none" minlength="3" maxlength="40" pattern="[A-Za-z0-9._\\-]{3,40}" required></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="14" maxlength="256" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="14" maxlength="256" required></label><button class="button" type="submit">Save and sign in</button></form><p class="secondary"><a href="/admin">Back to the draw</a></p>`,
+    content: `<p>Choose a username and a password of at least ${MIN_PASSWORD_LENGTH} characters for Christmas Draw.</p><form action="/admin/password" method="post"><label>Username<input name="username" autocomplete="username" autocapitalize="none" minlength="3" maxlength="40" pattern="[A-Za-z0-9._\\-]{3,40}" required></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" maxlength="256" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" maxlength="256" required></label><button class="button" type="submit">Save and sign in</button></form><p class="secondary"><a href="/admin">Back to the draw</a></p>`,
     error, status,
   });
 }
@@ -83,7 +84,7 @@ function passwordSetup(res, error = "", status = 200) {
 function readCredentials(body) {
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
-  return USERNAME.test(username) && password.length >= 14 && password.length <= 256 ? { username, password } : null;
+  return USERNAME.test(username) && password.length >= MIN_PASSWORD_LENGTH && password.length <= 256 ? { username, password } : null;
 }
 
 async function passwordProof(credentials, salt) {
@@ -174,7 +175,7 @@ module.exports = async function admin(req, res) {
       if (!permission.ok) return authPage(res, { heading: "Set admin password", content: '<p>Use the organizer’s Google account to manage the password.</p><p><a href="/admin/recover">Recover access with Google</a></p>', status: 403 });
       if (req.method === "GET") return passwordSetup(res);
       const credentials = readCredentials(req.body);
-      if (!credentials) return passwordSetup(res, "Use a 3–40 character username and a password of at least 14 characters.", 400);
+      if (!credentials) return passwordSetup(res, `Use a 3–40 character username and a password of at least ${MIN_PASSWORD_LENGTH} characters.`, 400);
       if (credentials.password !== req.body.confirm) return passwordSetup(res, "The passwords don’t match.", 400);
       const salt = randomBytes(32).toString("hex");
       const result = await requestRegistration("passwordSet", { session, salt, proof: await passwordProof(credentials, salt) });
