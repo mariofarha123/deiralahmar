@@ -4,7 +4,6 @@ const DRAW_HISTORY_HEADERS = ["Winner Code", "Eligible Code Count", "Drawn At"];
 const DRAW_PASSWORD_PROPERTY = "CHRISTMAS_DRAW_PASSWORD";
 const DRAW_LOGIN_LIMIT_PROPERTY = "CHRISTMAS_DRAW_LOGIN_LIMIT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
-const FICTIONAL_PHONE_PATTERN = /^1[2-9]\d{2}55501\d{2}$/;
 const DRAW_PREVIEW_SIZE = 18;
 const DRAW_ADMIN_URL = "https://www.deiralahmar.com/admin";
 const DRAW_LOGIN_TTL = 300;
@@ -226,11 +225,7 @@ function drawEntryCodes_(spreadsheet) {
   if (sheet.getLastRow() < 2) return [];
 
   const { codesByPhone } = readRegistrationHistory_(sheet);
-  const codes = [];
-  for (const [phone, code] of codesByPhone) {
-    if (!FICTIONAL_PHONE_PATTERN.test(phone) && DRAW_CODE_PATTERN.test(code)) codes.push(code);
-  }
-  return codes;
+  return [...codesByPhone.values()].filter(code => DRAW_CODE_PATTERN.test(code));
 }
 
 function legacyDrawWinner_() {
