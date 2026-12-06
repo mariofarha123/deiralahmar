@@ -1,4 +1,6 @@
-const DRAW_RESULT_PROPERTY = "CHRISTMAS_DRAW_RESULT";
+const LEGACY_DRAW_RESULT_PROPERTY = "CHRISTMAS_DRAW_RESULT";
+const DRAW_HISTORY_SHEET_NAME = "Draw History";
+const DRAW_HISTORY_HEADERS = ["Winner Code", "Eligible Code Count", "Drawn At"];
 const DRAW_PASSWORD_PROPERTY = "CHRISTMAS_DRAW_PASSWORD";
 const DRAW_LOGIN_LIMIT_PROPERTY = "CHRISTMAS_DRAW_LOGIN_LIMIT";
 const DRAW_CODE_PATTERN = /^DA-(?:[1-9]\d*|[0-9A-F]{10})$/;
@@ -145,23 +147,51 @@ function verifyDrawPassword_(params, cache, properties, denied) {
 }
 
 function getDrawState_(spreadsheet) {
-  return withRegistrationLock(() => savedDrawState_(PropertiesService.getScriptProperties()) ?? {
-    eligibleCount: drawEntryCodes_(spreadsheet).length,
-    winner: null,
-    preview: [],
+  return withRegistrationLock(() => {
+    const eligibleCount = drawEntryCodes_(spreadsheet).length;
+    const history = drawHistorySheet_(spreadsheet);
+    return { eligibleCount, winner: latestDrawWinner_(history), preview: [] };
   });
 }
 
 function drawRegistrationWinner_(spreadsheet) {
   return withRegistrationLock(() => {
-    const properties = PropertiesService.getScriptProperties();
-    const saved = savedDrawState_(properties);
-    if (saved) return saved;
-
+    let history = drawHistorySheet_(spreadsheet);
     const state = chooseDrawWinner_(drawEntryCodes_(spreadsheet));
-    if (state.winner) properties.setProperty(DRAW_RESULT_PROPERTY, JSON.stringify(state));
+    if (!state.winner) return { ...state, winner: latestDrawWinner_(history) };
+
+    if (!history) history = spreadsheet.insertSheet(DRAW_HISTORY_SHEET_NAME);
+    const lastRow = history.getLastRow();
+    if (lastRow === 0) history.appendRow(DRAW_HISTORY_HEADERS);
+    if (lastRow < 2) {
+      const previousWinner = legacyDrawWinner_();
+      if (previousWinner) appendDrawWinner_(history, previousWinner);
+    }
+    appendDrawWinner_(history, state.winner);
     return state;
   });
+}
+
+function drawHistorySheet_(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName(DRAW_HISTORY_SHEET_NAME);
+  if (sheet && sheet.getLastRow() > 0) {
+    const [headers] = sheet.getRange(1, 1, 1, DRAW_HISTORY_HEADERS.length).getValues();
+    if (DRAW_HISTORY_HEADERS.some((header, index) => headers[index] !== header)) {
+      throw new Error("The Draw History tab has unexpected column headers.");
+    }
+  }
+  return sheet;
+}
+
+function latestDrawWinner_(history) {
+  const lastRow = history?.getLastRow() ?? 0;
+  if (lastRow < 2) return legacyDrawWinner_();
+  const [[code, eligibleCount, drawnAt]] = history.getRange(lastRow, 1, 1, DRAW_HISTORY_HEADERS.length).getValues();
+  return { code, eligibleCount, selectedAt: drawnAt.toISOString() };
+}
+
+function appendDrawWinner_(history, winner) {
+  history.appendRow([winner.code, winner.eligibleCount, new Date(winner.selectedAt)]);
 }
 
 function drawPracticeWinner_(spreadsheet) {
@@ -210,13 +240,13 @@ function drawEntryCodes_(spreadsheet, acceptsPhone = phone => !FICTIONAL_PHONE_P
   return codes;
 }
 
-function savedDrawState_(properties) {
-  const stored = properties.getProperty(DRAW_RESULT_PROPERTY);
+function legacyDrawWinner_() {
+  const stored = PropertiesService.getScriptProperties().getProperty(LEGACY_DRAW_RESULT_PROPERTY);
   if (!stored) return null;
 
   const state = JSON.parse(stored);
   // Earlier deployments saved the winner directly, before reel previews were recorded.
-  return state.winner ? state : { eligibleCount: state.eligibleCount, winner: state, preview: [] };
+  return state.winner ?? state;
 }
 
 function uniformDrawIndex_(length) {
