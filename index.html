@@ -168,10 +168,17 @@
             <span class="candy-stripe" aria-hidden="true"></span>
           </header>
 
-          <div class="field">
-            <label for="name">Name <span class="required" aria-hidden="true">*</span></label>
-            <input id="name" name="name" placeholder="Full Name" autocomplete="name" dir="auto" maxlength="120" required aria-describedby="name-error">
-            <p class="field-error" id="name-error"></p>
+          <div class="row name-row">
+            <div class="field">
+              <label for="first-name">First Name <span class="required" aria-hidden="true">*</span></label>
+              <input id="first-name" name="firstName" placeholder="First Name" autocomplete="given-name" dir="auto" maxlength="120" required aria-describedby="first-name-error">
+              <p class="field-error" id="first-name-error"></p>
+            </div>
+            <div class="field">
+              <label for="last-name">Last Name <span class="required" aria-hidden="true">*</span></label>
+              <input id="last-name" name="lastName" placeholder="Last Name" autocomplete="family-name" dir="auto" maxlength="120" required aria-describedby="last-name-error">
+              <p class="field-error" id="last-name-error"></p>
+            </div>
           </div>
 
           <div class="row">

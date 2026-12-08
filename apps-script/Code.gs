@@ -1,13 +1,13 @@
 const SHEET_NAME = "Registrations";
 const CODE_HEADER = "Registration Code";
 const RATING_HEADER = "Rating";
-const HEADERS = ["Name", "Phone", "Age", "Town", "Timestamp", RATING_HEADER, CODE_HEADER];
+const COMBINED_NAME_HEADERS = ["Name", "Phone", "Age", "Town", "Timestamp", RATING_HEADER, CODE_HEADER];
+const HEADERS = ["First Name", "Last Name", ...COMBINED_NAME_HEADERS.slice(1)];
 const CODE_COLUMN = HEADERS.indexOf(CODE_HEADER) + 1;
-const RATING_COLUMN = HEADERS.indexOf(RATING_HEADER) + 1;
 const TIMESTAMP_COLUMN = HEADERS.indexOf("Timestamp") + 1;
 const TIMESTAMP_FORMAT = "m/d/yyyy h:mmAM/PM";
 const LEGACY_EMAIL_COLUMN = 5;
-const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
+const REQUIRED_FIELDS = ["phone", "age", "town"];
 const MAX_LENGTH = 254;
 const REGISTRATION_TIME_ZONE = "Asia/Beirut";
 const SPREADSHEET_ID_PROPERTY = "REGISTRATION_SPREADSHEET_ID";
@@ -29,6 +29,23 @@ function migrateRegistrationColumns() {
   withRegistrationLock(getSheet);
 }
 
+function resetRegistrationTableForSplitNames() {
+  withRegistrationLock(() => {
+    const sheet = registrationSpreadsheet_().getSheetByName(SHEET_NAME);
+    if (!sheet || sheet.getMaxColumns() < COMBINED_NAME_HEADERS.length) {
+      throw new Error("The original Registrations table is unavailable.");
+    }
+    const [headers] = sheet.getRange(1, 1, 1, COMBINED_NAME_HEADERS.length).getValues();
+    if (!COMBINED_NAME_HEADERS.every((header, index) => headers[index] === header)) {
+      throw new Error("The reset only applies to the original combined-name table.");
+    }
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, COMBINED_NAME_HEADERS.length).clearContent();
+    migrateRegistrationColumns_(sheet, 1);
+  });
+}
+
 function formatRegistrationRows() {
   withRegistrationLock(() => {
     const sheet = getSheet();
@@ -42,6 +59,14 @@ function doPost(e) {
   if (params.adminAction) return drawAdminRequest_(params);
   if (REQUIRED_FIELDS.some((field) => !params[field])) {
     return jsonResponse({ ok: false, error: "Missing required fields" });
+  }
+
+  const firstName = String(params.firstName ?? "").trim();
+  const lastName = String(params.lastName ?? "").trim();
+  if (!firstName || !lastName) {
+    const field = firstName ? "lastName" : "firstName";
+    const error = firstName ? "Enter your last name." : "Enter your first name.";
+    return jsonResponse({ ok: false, code: "INVALID_NAME", field, error });
   }
 
   if (!/^[1-5]$/.test(params.rating ?? "")) {
@@ -73,7 +98,8 @@ function doPost(e) {
       const range = formatRegistrationRange_(sheet, row, 1);
       const registrationCode = getOrCreateCode(phone, codesByPhone, phonesByCode);
       range.setValues([[
-        asText(params.name),
+        asText(firstName),
+        asText(lastName),
         asText(params.phone),
         asText(params.age),
         asText(params.town),
@@ -108,6 +134,8 @@ function readRegistrationHistory_(sheet) {
   const width = Math.min(sheet.getMaxColumns(), HEADERS.length + 1);
   const [headers, ...rows] = sheet.getRange(1, 1, lastRow, width).getValues();
   // The admin can still read registrations while the column migration is pending.
+  const phoneIndex = headers.indexOf("Phone");
+  const lastNameIndex = headers.indexOf("Last Name");
   const timestampIndex = headers.indexOf("Timestamp");
   const codeColumn = headers.indexOf(CODE_HEADER) + 1 || CODE_COLUMN;
   const needsCodeHeader = headers[codeColumn - 1] !== CODE_HEADER;
@@ -116,8 +144,8 @@ function readRegistrationHistory_(sheet) {
   }
 
   const entries = rows.map(row => ({
-    name: String(row[0] ?? "").trim(),
-    phone: normalizePhone(row[1]),
+    name: [row[0], row[lastNameIndex]].map(value => String(value ?? "").trim()).filter(Boolean).join(" "),
+    phone: normalizePhone(row[phoneIndex]),
     timestamp: row[timestampIndex],
     code: row[codeColumn - 1],
   }));
@@ -257,21 +285,36 @@ function migrateRegistrationColumns_(sheet, lastRow) {
   const [headers] = sheet.getRange(1, 1, 1, width).getValues();
   if (HEADERS.every((header, index) => headers[index] === header)) return;
 
-  const [name, phone, age, town, timestamp] = HEADERS;
+  const pendingNames = ["Name", "", ...COMBINED_NAME_HEADERS.slice(1)];
+  if (!pendingNames.every((header, index) => headers[index] === header)) {
+    if (!COMBINED_NAME_HEADERS.every((header, index) => headers[index] === header)) {
+      migrateLegacyContactColumns_(sheet, lastRow, headers);
+    }
+    sheet.insertColumnAfter(1);
+  }
+
+  sheet.getRange(1, 1).copyTo(sheet.getRange(1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  sheet.setColumnWidth(2, sheet.getColumnWidth(1));
+  sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+}
+
+function migrateLegacyContactColumns_(sheet, lastRow, headers) {
+  const [name, phone, age, town, timestamp] = COMBINED_NAME_HEADERS;
+  const oldCodeColumn = COMBINED_NAME_HEADERS.indexOf(CODE_HEADER) + 1;
+  const oldRatingColumn = COMBINED_NAME_HEADERS.indexOf(RATING_HEADER) + 1;
   const legacyHeaders = [name, phone, age, town, "Email", timestamp];
   const legacyLayout = legacyHeaders.every((header, index) => headers[index] === header);
   if (legacyLayout) {
     if (lastRow > 1 && !sheet.getRange(2, LEGACY_EMAIL_COLUMN, lastRow - 1).isBlank()) {
       throw new Error("The legacy Email column still contains data.");
     }
-    if (headers[CODE_COLUMN - 1] !== CODE_HEADER) {
-      if (!sheet.getRange(1, CODE_COLUMN, lastRow).isBlank()) {
+    if (headers[oldCodeColumn - 1] !== CODE_HEADER) {
+      if (!sheet.getRange(1, oldCodeColumn, lastRow).isBlank()) {
         throw new Error("The legacy Registration Code column has unexpected data.");
       }
-      sheet.getRange(1, CODE_COLUMN).setValue(CODE_HEADER);
+      sheet.getRange(1, oldCodeColumn).setValue(CODE_HEADER);
     }
-    const legacyRatingColumn = CODE_COLUMN + 1;
-    if (width < legacyRatingColumn) sheet.insertColumnsAfter(width, 1);
+    const legacyRatingColumn = oldCodeColumn + 1;
     if (headers[legacyRatingColumn - 1] !== RATING_HEADER) {
       if (!sheet.getRange(1, legacyRatingColumn, lastRow).isBlank()) {
         throw new Error("The legacy Rating column has unexpected data.");
@@ -286,7 +329,7 @@ function migrateRegistrationColumns_(sheet, lastRow) {
       throw new Error("The registration columns do not match a supported layout.");
     }
   }
-  sheet.moveColumns(sheet.getRange(1, CODE_COLUMN), RATING_COLUMN);
+  sheet.moveColumns(sheet.getRange(1, oldCodeColumn), oldRatingColumn);
 }
 
 function asText(value) {

@@ -392,7 +392,8 @@ function initRegistrationForm(form) {
   function readForm() {
     const value = (name) => form.elements[name].value.trim();
     return {
-      name: value("name"),
+      firstName: value("firstName"),
+      lastName: value("lastName"),
       phone: toLatinDigits(value("phone")),
       age: toLatinDigits(value("age")),
       town: townSelect.value,
@@ -445,7 +446,8 @@ function initRegistrationForm(form) {
 
     try {
       const registration = {
-        name: data.name,
+        firstName: data.firstName,
+        lastName: data.lastName,
         phone: data.phone,
         age: data.age,
         town: data.town === OTHER_TOWN ? data.otherTown : data.town,
@@ -455,6 +457,12 @@ function initRegistrationForm(form) {
       const { registrationCode } = await saveRegistration(registration);
       showConfirmation(registrationCode);
     } catch (error) {
+      if (error.code === "INVALID_NAME" && ["firstName", "lastName"].includes(error.field)) {
+        const field = fieldFor(error.field);
+        setError(field, error.message);
+        field.focus();
+        return;
+      }
       if (error.code === "DUPLICATE_PHONE" || error.code === "INVALID_PHONE") {
         setError(form.elements.phone, error.message);
         form.elements.phone.focus();
@@ -576,11 +584,12 @@ function createTownSelect(root, onSelect) {
   };
 }
 
-function validate({ name, phone, age, town, otherTown, rating }) {
+function validate({ firstName, lastName, phone, age, town, otherTown, rating }) {
   const errors = {};
   const phoneDigits = phone.replace(/\D/g, "").replace(/^00/, "");
 
-  if (!name) errors.name = "Enter your name.";
+  if (!firstName) errors.firstName = "Enter your first name.";
+  if (!lastName) errors.lastName = "Enter your last name.";
   if (!phone) {
     errors.phone = "Enter your phone number.";
   } else if (!/^\+?[\d ().-]+$/.test(phone) || phoneDigits.length < 6 || phoneDigits.length > 15) {
@@ -614,6 +623,7 @@ async function saveRegistration(registration) {
   if (!result.ok) {
     const error = new Error(result.error ?? "Registration was not saved.");
     error.code = result.code;
+    error.field = result.field;
     throw error;
   }
   return result;
