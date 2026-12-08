@@ -144,9 +144,10 @@ function verifyDrawPassword_(params, cache, properties, denied) {
 
 function getDrawState_(spreadsheet) {
   return withRegistrationLock(() => {
-    const eligibleCount = drawEntryCodes_(spreadsheet).length;
+    const codes = drawEntryCodes_(spreadsheet);
+    const eligibleCount = codes.length;
     const history = drawHistorySheet_(spreadsheet);
-    return { eligibleCount, winner: latestDrawWinner_(history), preview: [] };
+    return { eligibleCount, winner: latestDrawWinner_(history), preview: sampleDrawCodes_(codes) };
   });
 }
 
@@ -196,8 +197,11 @@ function chooseDrawWinner_(codes) {
 
   const [code] = codes.splice(uniformDrawIndex_(eligibleCount), 1);
   const winner = { code, eligibleCount, selectedAt: new Date().toISOString() };
+  return { eligibleCount, winner, preview: sampleDrawCodes_(codes) };
+}
 
-  // A short shuffled sample drives the reel. The winner comes from the full pool.
+// The reel uses a short sample. The official selection uses the entire pool.
+function sampleDrawCodes_(codes) {
   const preview = [];
   while (codes.length && preview.length < DRAW_PREVIEW_SIZE) {
     const picked = uniformDrawIndex_(codes.length);
@@ -205,7 +209,7 @@ function chooseDrawWinner_(codes) {
     codes[picked] = codes[codes.length - 1];
     codes.pop();
   }
-  return { eligibleCount, winner, preview };
+  return preview;
 }
 
 function requireDrawAdmin_() {

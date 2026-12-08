@@ -262,9 +262,6 @@
       animation: ready-cards-drift 5s ease-in-out infinite alternate;
     }
 
-    .ready-cards .ticket:first-child { transform: translateY(0.3rem) rotate(-5deg); }
-    .ready-cards .ticket:last-child { transform: translateY(0.3rem) rotate(5deg); }
-
     @keyframes ready-cards-drift {
       from { transform: translate(calc(-50% - 0.9rem), -50%); }
       to { transform: translate(calc(-50% + 0.9rem), -50%); }
@@ -482,11 +479,7 @@
         <div class="reel" aria-live="polite" aria-atomic="true">
           <div class="reel-selection" aria-hidden="true"></div>
           <div class="reel-crop" aria-hidden="true">
-            <div class="ready-cards" id="ready-cards">
-              <div class="ticket reel-item"><span></span></div>
-              <div class="ticket reel-item"><span></span></div>
-              <div class="ticket reel-item"><span></span></div>
-            </div>
+            <div class="ready-cards" id="ready-cards"></div>
             <div class="reel-track" id="reel-track" dir="ltr" hidden></div>
           </div>
           <strong class="winning-code" id="winning-code" dir="ltr" hidden>
@@ -543,6 +536,11 @@
       ui.draw.disabled = false;
       ui.draw.textContent = code ? "Shuffle again" : "Shuffle";
       ui["ready-cards"].hidden = Boolean(code);
+      if (!code) {
+        const preview = state.preview.filter(entry => entry !== state.winner?.code).slice(0, 3);
+        const tickets = preview.length ? preview : ["", "", ""];
+        ui["ready-cards"].replaceChildren(...renderTickets(tickets, tickets.length));
+      }
       ui["reel-track"].hidden = true;
       ui["reel-track"].replaceChildren();
       ui.stage.classList.toggle("is-revealing", Boolean(code));
