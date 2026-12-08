@@ -251,6 +251,25 @@
       mask-image: linear-gradient(90deg, transparent, black 25%, black 75%, transparent);
     }
 
+    .ready-cards {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      display: flex;
+      gap: var(--ticket-gap);
+      width: max-content;
+      transform: translate(-50%, -50%);
+      animation: ready-cards-drift 5s ease-in-out infinite alternate;
+    }
+
+    .ready-cards .ticket:first-child { transform: translateY(0.3rem) rotate(-5deg); }
+    .ready-cards .ticket:last-child { transform: translateY(0.3rem) rotate(5deg); }
+
+    @keyframes ready-cards-drift {
+      from { transform: translate(calc(-50% - 0.9rem), -50%); }
+      to { transform: translate(calc(-50% + 0.9rem), -50%); }
+    }
+
     .reel-track {
       position: absolute;
       left: 50%;
@@ -393,6 +412,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .backdrop video, .snowfall { display: none; }
+      .ready-cards { animation: none; }
       .stage.is-revealing .winning-code { animation: none; }
     }
   </style>
@@ -458,10 +478,15 @@
       </header>
 
       <div class="stage" id="stage" data-phase="ready">
-        <p class="reel-title" id="reel-title">Winner code</p>
+        <p class="reel-title" id="reel-title">Ready to shuffle</p>
         <div class="reel" aria-live="polite" aria-atomic="true">
           <div class="reel-selection" aria-hidden="true"></div>
           <div class="reel-crop" aria-hidden="true">
+            <div class="ready-cards" id="ready-cards">
+              <div class="ticket reel-item"><span></span></div>
+              <div class="ticket reel-item"><span></span></div>
+              <div class="ticket reel-item"><span></span></div>
+            </div>
             <div class="reel-track" id="reel-track" dir="ltr" hidden></div>
           </div>
           <strong class="winning-code" id="winning-code" dir="ltr" hidden>
@@ -476,7 +501,7 @@
   <!-- draw-state -->
   <script>
     const ui = Object.fromEntries([
-      "stage", "reel-title", "reel-track", "winning-code", "code-value",
+      "stage", "reel-title", "ready-cards", "reel-track", "winning-code", "code-value",
       "draw", "status", "backdrop-video",
     ].map(id => [id, document.getElementById(id)]));
 
@@ -512,16 +537,17 @@
       ui.status.toggleAttribute("data-error", error);
     }
 
-    function showDraw(state, { animate = false } = {}) {
+    function showDraw(state, { revealWinner = false } = {}) {
       officialDraw = state;
+      const code = revealWinner ? state.winner.code : "";
       ui.draw.disabled = false;
-      ui.draw.textContent = state.winner ? "Shuffle again" : "Shuffle";
+      ui.draw.textContent = code ? "Shuffle again" : "Shuffle";
+      ui["ready-cards"].hidden = Boolean(code);
       ui["reel-track"].hidden = true;
       ui["reel-track"].replaceChildren();
-      ui.stage.classList.toggle("is-revealing", animate);
-      const code = state.winner?.code ?? "";
+      ui.stage.classList.toggle("is-revealing", Boolean(code));
       ui.stage.dataset.phase = code ? "won" : "ready";
-      ui["reel-title"].textContent = code ? "Winning code" : "Winner code";
+      ui["reel-title"].textContent = code ? "Winning code" : "Ready to shuffle";
       ui["code-value"].style.setProperty("--code-length", code.length || 1);
       ui["code-value"].textContent = code;
       ui["winning-code"].hidden = !code;
@@ -560,6 +586,7 @@
       const loopLength = sample.length * 3;
       const loopDuration = loopLength * TICKET_INTERVAL;
       track.replaceChildren(...renderTickets(sample, loopLength + 2 * REEL_PADDING + 1));
+      ui["ready-cards"].hidden = true;
       track.hidden = false;
       ui.stage.dataset.phase = "spinning";
       ui["reel-title"].textContent = "Shuffling tickets";
@@ -621,7 +648,7 @@
           reel ??= startReel(state);
           if (reel && state.eligibleCount > 1) await landReel(reel, state.preview, state.winner.code);
         }
-        showDraw(state, { animate: drawn });
+        showDraw(state, { revealWinner: drawn });
       } catch {
         showDraw(officialDraw);
         ui.draw.disabled = true;
