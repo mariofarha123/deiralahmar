@@ -1,9 +1,10 @@
 const SHEET_NAME = "Registrations";
 const CODE_HEADER = "Registration Code";
 const RATING_HEADER = "Rating";
-const HEADERS = ["Name", "Phone", "Age", "Town", "Email", "Timestamp", CODE_HEADER, RATING_HEADER];
+const HEADERS = ["Name", "Phone", "Age", "Town", "Timestamp", RATING_HEADER, CODE_HEADER];
 const CODE_COLUMN = HEADERS.indexOf(CODE_HEADER) + 1;
 const RATING_COLUMN = HEADERS.indexOf(RATING_HEADER) + 1;
+const LEGACY_EMAIL_COLUMN = 5;
 const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
 const MAX_LENGTH = 254;
 const REGISTRATION_TIME_ZONE = "Asia/Beirut";
@@ -20,6 +21,10 @@ function configureRegistrationSheet() {
 
 function backfillRegistrationCodes() {
   withRegistrationLock(() => prepareRegistrationHistory(getSheet()));
+}
+
+function migrateRegistrationColumns() {
+  withRegistrationLock(getSheet);
 }
 
 function doPost(e) {
@@ -59,10 +64,9 @@ function doPost(e) {
         asText(params.phone),
         asText(params.age),
         asText(params.town),
-        "", // Keep the historical Email column in place.
         timestamp,
-        registrationCode,
         Number(params.rating),
+        registrationCode,
       ]);
       return jsonResponse({ ok: true, registrationCode });
     });
@@ -88,16 +92,20 @@ function withRegistrationLock(operation) {
 
 function readRegistrationHistory_(sheet) {
   const lastRow = sheet.getLastRow();
-  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, CODE_COLUMN).getValues();
-  const needsCodeHeader = headers[CODE_COLUMN - 1] !== CODE_HEADER;
-  if (needsCodeHeader && !sheet.getRange(1, CODE_COLUMN, lastRow).isBlank()) {
-    throw new Error(`Column ${CODE_COLUMN} must be blank or headed "${CODE_HEADER}".`);
+  const width = Math.min(sheet.getMaxColumns(), HEADERS.length + 1);
+  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, width).getValues();
+  // The admin can still read registrations while the column migration is pending.
+  const timestampIndex = headers.indexOf("Timestamp");
+  const codeColumn = headers.indexOf(CODE_HEADER) + 1 || CODE_COLUMN;
+  const needsCodeHeader = headers[codeColumn - 1] !== CODE_HEADER;
+  if (needsCodeHeader && !sheet.getRange(1, codeColumn, lastRow).isBlank()) {
+    throw new Error(`Column ${codeColumn} must be blank or headed "${CODE_HEADER}".`);
   }
 
-  const entries = rows.map(([, savedPhone, , , , timestamp, code]) => ({
-    phone: normalizePhone(savedPhone),
-    timestamp,
-    code,
+  const entries = rows.map(row => ({
+    phone: normalizePhone(row[1]),
+    timestamp: row[timestampIndex],
+    code: row[codeColumn - 1],
   }));
 
   // Load existing assignments before filling gaps, even when the sheet has been sorted.
@@ -218,15 +226,46 @@ function getSheet() {
   if (lastRow === 0) {
     sheet.appendRow(HEADERS);
   } else {
-    const ratingHeader = sheet.getRange(1, RATING_COLUMN);
-    if (ratingHeader.getValue() !== RATING_HEADER) {
-      if (!sheet.getRange(1, RATING_COLUMN, lastRow).isBlank()) {
-        throw new Error(`Column ${RATING_COLUMN} must be blank or headed "${RATING_HEADER}".`);
-      }
-      ratingHeader.setValue(RATING_HEADER);
-    }
+    migrateRegistrationColumns_(sheet, lastRow);
   }
   return sheet;
+}
+
+function migrateRegistrationColumns_(sheet, lastRow) {
+  const width = Math.min(sheet.getMaxColumns(), HEADERS.length + 1);
+  const [headers] = sheet.getRange(1, 1, 1, width).getValues();
+  if (HEADERS.every((header, index) => headers[index] === header)) return;
+
+  const [name, phone, age, town, timestamp] = HEADERS;
+  const legacyHeaders = [name, phone, age, town, "Email", timestamp];
+  const legacyLayout = legacyHeaders.every((header, index) => headers[index] === header);
+  if (legacyLayout) {
+    if (lastRow > 1 && !sheet.getRange(2, LEGACY_EMAIL_COLUMN, lastRow - 1).isBlank()) {
+      throw new Error("The legacy Email column still contains data.");
+    }
+    if (headers[CODE_COLUMN - 1] !== CODE_HEADER) {
+      if (!sheet.getRange(1, CODE_COLUMN, lastRow).isBlank()) {
+        throw new Error("The legacy Registration Code column has unexpected data.");
+      }
+      sheet.getRange(1, CODE_COLUMN).setValue(CODE_HEADER);
+    }
+    const legacyRatingColumn = CODE_COLUMN + 1;
+    if (width < legacyRatingColumn) sheet.insertColumnsAfter(width, 1);
+    if (headers[legacyRatingColumn - 1] !== RATING_HEADER) {
+      if (!sheet.getRange(1, legacyRatingColumn, lastRow).isBlank()) {
+        throw new Error("The legacy Rating column has unexpected data.");
+      }
+      sheet.getRange(1, legacyRatingColumn).setValue(RATING_HEADER);
+    }
+    sheet.deleteColumn(LEGACY_EMAIL_COLUMN);
+  } else {
+    // A retry can continue if the Email column was already removed.
+    const afterEmailRemoval = [name, phone, age, town, timestamp, CODE_HEADER, RATING_HEADER];
+    if (!afterEmailRemoval.every((header, index) => headers[index] === header)) {
+      throw new Error("The registration columns do not match a supported layout.");
+    }
+  }
+  sheet.moveColumns(sheet.getRange(1, CODE_COLUMN), RATING_COLUMN);
 }
 
 function asText(value) {
