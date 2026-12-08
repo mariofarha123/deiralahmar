@@ -538,24 +538,22 @@ form {
 .rating-options {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding-inline: 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--field-bg);
-}
-
-.rating-options:has(input[aria-invalid="true"]) {
-  border-color: var(--error);
+  width: min(100%, 19rem);
 }
 
 .rating-option {
+  --star-accent: #ff9296;
+  --star-color: var(--star-accent);
+  --star-symbol: "☆";
   position: relative;
   display: grid;
   place-items: center;
   min-height: 2.8rem;
   border-radius: calc(var(--radius) - 0.25rem);
-  color: var(--muted);
 }
+
+.rating-option:nth-child(even) { --star-accent: #8ee3b5; }
+.rating-option:nth-child(3) { --star-accent: var(--gold); }
 
 .rating-option input {
   position: absolute;
@@ -573,25 +571,41 @@ form {
 }
 
 .rating-star {
-  font: 1.75rem / 1 system-ui, sans-serif;
+  position: relative;
+  font: clamp(1.85rem, 6vw, 2.2rem) / 1 system-ui, sans-serif;
 }
 
-.rating-star::before { content: "☆"; }
+.rating-star::before {
+  color: var(--star-color);
+  text-shadow: 0 0 0.55rem color-mix(in srgb, var(--star-color) 42%, transparent);
+  content: var(--star-symbol);
+}
 
-.rating-option:has(:checked, ~ .rating-option :checked) .rating-star::before {
-  color: var(--gold);
-  content: "★";
+.rating-star::after {
+  position: absolute;
+  inset-block-start: 0.08em;
+  inset-inline-end: -0.12em;
+  width: 0.2em;
+  aspect-ratio: 1;
+  background: var(--star-accent);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  content: "";
+}
+
+.rating-option:has(:checked, ~ .rating-option :checked) {
+  --star-color: var(--gold);
+  --star-symbol: "★";
 }
 
 @media (hover: hover) {
-  .rating-options:has(.rating-option:hover) .rating-star::before {
-    color: var(--muted);
-    content: "☆";
+  .rating-options:has(.rating-option:hover) .rating-option {
+    --star-color: var(--star-accent);
+    --star-symbol: "☆";
   }
 
-  .rating-options .rating-option:is(:hover, :has(~ .rating-option:hover)) .rating-star::before {
-    color: var(--gold);
-    content: "★";
+  .rating-options .rating-option:is(:hover, :has(~ .rating-option:hover)) {
+    --star-color: var(--gold);
+    --star-symbol: "★";
   }
 }
 
