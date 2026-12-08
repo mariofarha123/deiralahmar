@@ -116,6 +116,7 @@ function readRegistrationHistory_(sheet) {
   }
 
   const entries = rows.map(row => ({
+    name: String(row[0] ?? "").trim(),
     phone: normalizePhone(row[1]),
     timestamp: row[timestampIndex],
     code: row[codeColumn - 1],

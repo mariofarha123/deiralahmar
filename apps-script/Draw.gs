@@ -144,7 +144,7 @@ function verifyDrawPassword_(params, cache, properties, denied) {
 
 function getDrawState_(spreadsheet) {
   return withRegistrationLock(() => {
-    const codes = drawEntryCodes_(spreadsheet);
+    const { codes } = drawRegistrations_(spreadsheet);
     const eligibleCount = codes.length;
     const history = drawHistorySheet_(spreadsheet);
     return { eligibleCount, winner: latestDrawWinner_(history), preview: sampleDrawCodes_(codes) };
@@ -154,7 +154,8 @@ function getDrawState_(spreadsheet) {
 function drawRegistrationWinner_(spreadsheet) {
   return withRegistrationLock(() => {
     let history = drawHistorySheet_(spreadsheet);
-    const state = chooseDrawWinner_(drawEntryCodes_(spreadsheet));
+    const { codes, entries } = drawRegistrations_(spreadsheet);
+    const state = chooseDrawWinner_(codes);
     if (!state.winner) return { ...state, winner: latestDrawWinner_(history) };
 
     if (!history) history = spreadsheet.insertSheet(DRAW_HISTORY_SHEET_NAME);
@@ -165,7 +166,7 @@ function drawRegistrationWinner_(spreadsheet) {
       if (previousWinner) appendDrawWinner_(history, previousWinner);
     }
     appendDrawWinner_(history, state.winner);
-    return state;
+    return { ...state, winner: { ...state.winner, name: winnerName_(entries, state.winner.code) } };
   });
 }
 
@@ -223,13 +224,28 @@ function requireDrawAdmin_() {
   return spreadsheet;
 }
 
-function drawEntryCodes_(spreadsheet) {
+function drawRegistrations_(spreadsheet) {
   const sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) throw new Error("The Registrations tab is unavailable.");
-  if (sheet.getLastRow() < 2) return [];
+  if (sheet.getLastRow() < 2) return { codes: [], entries: [] };
 
-  const { codesByPhone } = readRegistrationHistory_(sheet);
-  return [...codesByPhone.values()].filter(code => DRAW_CODE_PATTERN.test(code));
+  const { codesByPhone, entries } = readRegistrationHistory_(sheet);
+  return { codes: [...codesByPhone.values()].filter(code => DRAW_CODE_PATTERN.test(code)), entries };
+}
+
+function winnerName_(entries, winningCode) {
+  let name = "";
+  let latestTime = -Infinity;
+  for (const entry of entries) {
+    if (entry.code !== winningCode || !entry.phone || !entry.name) continue;
+    const timestamp = new Date(entry.timestamp).getTime();
+    const time = Number.isNaN(timestamp) ? -Infinity : timestamp;
+    if (time >= latestTime) {
+      name = entry.name;
+      latestTime = time;
+    }
+  }
+  return name;
 }
 
 function legacyDrawWinner_() {

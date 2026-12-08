@@ -307,7 +307,7 @@
     }
 
     .winning-code {
-      --ticket-width: clamp(9.25rem, 47vw, 17rem);
+      --ticket-width: clamp(11rem, 64vw, 21rem);
       --ticket-height: clamp(3.4rem, 15dvh, 7rem);
       position: relative;
       z-index: 1;
@@ -321,6 +321,11 @@
       --ticket-bottom: #e7b956;
       --ticket-line: rgb(94 43 21 / 59%);
       --notch: 0.62rem;
+      height: auto;
+      min-height: var(--ticket-height);
+      align-content: center;
+      gap: 0.38rem;
+      padding-block: clamp(0.35rem, 1.25dvh, 0.75rem);
       container-type: inline-size;
       color: #352316;
       font-size: clamp(1.65rem, min(7.9vw, 7.5dvh), 3.4rem);
@@ -328,6 +333,19 @@
 
     #code-value {
       font-size: clamp(0.75rem, calc(128cqi / var(--code-length, 6)), 1em);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .ticket .winner-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      color: #503522;
+      font-size: clamp(0.75rem, min(4.3vw, 4.6dvh), 1.25rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: normal;
       white-space: normal;
       overflow-wrap: anywhere;
     }
@@ -465,9 +483,12 @@
           <div class="reel-crop" aria-hidden="true">
             <div class="reel-track" id="reel-track" dir="ltr" hidden></div>
           </div>
-          <strong class="winning-code" id="winning-code" dir="ltr" hidden>
-            <span class="ticket"><span id="code-value"></span></span>
-          </strong>
+          <div class="winning-code" id="winning-code" hidden>
+            <div class="ticket">
+              <strong id="code-value" dir="ltr"></strong>
+              <span class="winner-name" id="winner-name" dir="auto" hidden></span>
+            </div>
+          </div>
         </div>
         <p class="status" id="status" role="status"></p>
       </div>
@@ -478,7 +499,7 @@
   <script src="/assets/js/seamless-video.js"></script>
   <script>
     const ui = Object.fromEntries([
-      "stage", "reel-title", "reel-track", "winning-code", "code-value",
+      "stage", "reel-title", "reel-track", "winning-code", "code-value", "winner-name",
       "draw", "status",
     ].map(id => [id, document.getElementById(id)]));
 
@@ -516,6 +537,7 @@
       waitingReel = null;
       officialDraw = state;
       const code = revealWinner ? state.winner.code : "";
+      const name = revealWinner ? state.winner.name ?? "" : "";
       ui.draw.disabled = false;
       ui.draw.textContent = code ? "Shuffle again" : "Shuffle";
       ui["reel-track"].hidden = Boolean(code);
@@ -523,9 +545,12 @@
       else showWaitingReel(state);
       ui.stage.classList.toggle("is-revealing", Boolean(code));
       ui.stage.dataset.phase = code ? "won" : "ready";
-      ui["reel-title"].textContent = code ? "Winning code" : "Ready to shuffle";
+      ui["reel-title"].textContent = code ? "Winner" : "Ready to shuffle";
       ui["code-value"].style.setProperty("--code-length", code.length || 1);
       ui["code-value"].textContent = code;
+      ui["winner-name"].textContent = name;
+      ui["winner-name"].title = name;
+      ui["winner-name"].hidden = !name;
       ui["winning-code"].hidden = !code;
       status(state.eligibleCount ? "" : "No registrations are available for the draw yet.");
     }
