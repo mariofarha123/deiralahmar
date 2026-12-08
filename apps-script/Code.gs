@@ -4,6 +4,8 @@ const RATING_HEADER = "Rating";
 const HEADERS = ["Name", "Phone", "Age", "Town", "Timestamp", RATING_HEADER, CODE_HEADER];
 const CODE_COLUMN = HEADERS.indexOf(CODE_HEADER) + 1;
 const RATING_COLUMN = HEADERS.indexOf(RATING_HEADER) + 1;
+const TIMESTAMP_COLUMN = HEADERS.indexOf("Timestamp") + 1;
+const TIMESTAMP_FORMAT = "m/d/yyyy h:mmAM/PM";
 const LEGACY_EMAIL_COLUMN = 5;
 const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
 const MAX_LENGTH = 254;
@@ -25,6 +27,14 @@ function backfillRegistrationCodes() {
 
 function migrateRegistrationColumns() {
   withRegistrationLock(getSheet);
+}
+
+function formatRegistrationRows() {
+  withRegistrationLock(() => {
+    const sheet = getSheet();
+    const count = sheet.getLastRow() - 1;
+    if (count > 0) formatRegistrationRange_(sheet, 2, count);
+  });
 }
 
 function doPost(e) {
@@ -58,8 +68,11 @@ function doPost(e) {
         });
       }
 
+      const row = sheet.getLastRow() + 1;
+      if (row > sheet.getMaxRows()) sheet.insertRowAfter(row - 1);
+      const range = formatRegistrationRange_(sheet, row, 1);
       const registrationCode = getOrCreateCode(phone, codesByPhone, phonesByCode);
-      sheet.appendRow([
+      range.setValues([[
         asText(params.name),
         asText(params.phone),
         asText(params.age),
@@ -67,7 +80,7 @@ function doPost(e) {
         timestamp,
         Number(params.rating),
         registrationCode,
-      ]);
+      ]]);
       return jsonResponse({ ok: true, registrationCode });
     });
   } catch (error) {
@@ -229,6 +242,13 @@ function getSheet() {
     migrateRegistrationColumns_(sheet, lastRow);
   }
   return sheet;
+}
+
+function formatRegistrationRange_(sheet, firstRow, rowCount) {
+  const range = sheet.getRange(firstRow, 1, rowCount, HEADERS.length);
+  range.setHorizontalAlignment("center");
+  sheet.getRange(firstRow, TIMESTAMP_COLUMN, rowCount).setNumberFormat(TIMESTAMP_FORMAT);
+  return range;
 }
 
 function migrateRegistrationColumns_(sheet, lastRow) {
