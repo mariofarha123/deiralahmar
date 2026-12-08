@@ -239,7 +239,9 @@
     }
 
     .ticket {
-      --ticket-line: var(--line);
+      --ticket-top: #335b43;
+      --ticket-bottom: #132f22;
+      --ticket-line: rgb(255 230 172 / 46%);
       --notch: 0.5rem;
       position: relative;
       display: grid;
@@ -250,7 +252,7 @@
       overflow: hidden;
       border: 1px solid var(--ticket-line);
       border-radius: 12px;
-      background: var(--form-background);
+      background: linear-gradient(150deg, var(--ticket-top), var(--ticket-bottom));
       mask-image: radial-gradient(circle at 0 50%, transparent var(--notch), #000 calc(var(--notch) + 1px)),
         radial-gradient(circle at 100% 50%, transparent var(--notch), #000 calc(var(--notch) + 1px));
       mask-composite: intersect;
@@ -270,7 +272,19 @@
       pointer-events: none;
     }
 
+    .reel-item:nth-child(3n + 2) { --ticket-top: #963436; --ticket-bottom: #4b151a; }
+    .reel-item:nth-child(3n) { --ticket-top: #775f3a; --ticket-bottom: #483318; }
     .ticket span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .reel-item:has(> span:empty)::after {
+      position: absolute;
+      width: 2.25rem;
+      height: 4px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(-45deg, #df8d75 0 4px, #fff1bd 4px 8px);
+      opacity: 0.65;
+      content: "";
+    }
 
     .winning-code {
       --ticket-width: clamp(9.25rem, 47vw, 17rem);
@@ -283,10 +297,12 @@
     }
 
     .winning-code .ticket {
-      --ticket-line: rgb(242 201 107 / 55%);
+      --ticket-top: #fff1bd;
+      --ticket-bottom: #e7b956;
+      --ticket-line: rgb(94 43 21 / 59%);
       --notch: 0.62rem;
       container-type: inline-size;
-      color: var(--gold);
+      color: #352316;
       font-size: clamp(1.65rem, min(7.9vw, 7.5dvh), 3.4rem);
     }
 
@@ -440,6 +456,11 @@
     ].map(id => [id, document.getElementById(id)]));
 
     const SHUFFLE_DURATION = 10_000;
+    const LANDING_DURATION = 4_000;
+    const MINIMUM_LANDING_DURATION = 1_700;
+    const TICKET_INTERVAL = 110;
+    const REEL_PADDING = 3;
+    const REEL_SAMPLE_SIZE = 19;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let officialDraw = null;
 
@@ -490,44 +511,72 @@
       }
     }
 
-    function animateTickets(state) {
-      const track = ui["reel-track"];
-      if (reducedMotion.matches || !track.animate || !state.preview.length) return;
-
-      const sample = [...state.preview, state.winner.code];
-      const passes = sample.length * Math.ceil(64 / sample.length);
-      const codes = Array.from({ length: passes + 2 }, (_, i) => sample[(i + sample.length - 1) % sample.length]);
-      track.replaceChildren(...codes.map(code => {
+    function renderTickets(sample, count) {
+      return Array.from({ length: count }, (_, index) => {
         const ticket = document.createElement("div");
         ticket.className = "ticket reel-item";
         const value = document.createElement("span");
-        value.textContent = code;
+        value.textContent = sample[index % sample.length];
         ticket.append(value);
         return ticket;
-      }));
-
-      track.hidden = false;
-      const centerTicket = index => `translateX(calc(-${index + 0.5} * var(--ticket-width) - ${index} * var(--ticket-gap)))`;
-      return track.animate([
-        { transform: centerTicket(1) },
-        { transform: centerTicket(passes) },
-      ], {
-        duration: SHUFFLE_DURATION,
-        easing: "cubic-bezier(0.24, 0.67, 0.34, 1)",
-        fill: "both",
       });
     }
 
-    async function spin(state) {
-      const animation = animateTickets(state);
-      if (!animation) return;
+    function centerTicket(index) {
+      return `translateX(calc(-${index + 0.5} * var(--ticket-width) - ${index} * var(--ticket-gap)))`;
+    }
+
+    function startReel(state) {
+      const track = ui["reel-track"];
+      if (reducedMotion.matches || !track.animate || state.eligibleCount < 2) return null;
+
+      const sample = state.preview.length ? state.preview : Array(Math.min(state.eligibleCount, REEL_SAMPLE_SIZE)).fill("");
+      // Wrap at a point where both the registration codes and the three ticket colors repeat.
+      const loopLength = sample.length * 3;
+      const loopDuration = loopLength * TICKET_INTERVAL;
+      track.replaceChildren(...renderTickets(sample, loopLength + 2 * REEL_PADDING + 1));
+      track.hidden = false;
       ui.stage.dataset.phase = "spinning";
       ui["reel-title"].textContent = "Shuffling tickets";
       ui["winning-code"].hidden = true;
+      const animation = track.animate([
+        { transform: centerTicket(REEL_PADDING) },
+        { transform: centerTicket(REEL_PADDING + loopLength) },
+      ], { duration: loopDuration, iterations: Infinity });
+      return { sample, animation, loopDuration, startedAt: performance.now() };
+    }
+
+    async function landReel(reel, sample, winningCode) {
+      const track = ui["reel-track"];
+      if (!reel.sample[0]) {
+        // Turn over the opening tickets without changing the length of the moving loop.
+        reel.sample = reel.sample.map((_, index) => sample[index % sample.length]);
+        Array.from(track.children).forEach((ticket, index) => {
+          ticket.firstElementChild.textContent = reel.sample[index % reel.sample.length];
+        });
+      }
+
+      const timeUntilLanding = reel.startedAt + SHUFFLE_DURATION - LANDING_DURATION - performance.now();
+      if (timeUntilLanding > 0) await new Promise(resolve => setTimeout(resolve, timeUntilLanding));
+
+      const remaining = reel.startedAt + SHUFFLE_DURATION - performance.now();
+      const duration = Math.max(MINIMUM_LANDING_DURATION, remaining);
+      const loopTime = (reel.animation.currentTime ?? 0) % reel.loopDuration;
+      const position = REEL_PADDING + loopTime / TICKET_INTERVAL;
+      const target = Math.ceil(position) + Math.round(duration / (2 * TICKET_INTERVAL));
+      const tickets = renderTickets(reel.sample, target + REEL_PADDING + 1);
+      tickets[target].firstElementChild.textContent = winningCode;
+
+      track.replaceChildren(...tickets);
+      reel.animation.cancel();
+      const landing = track.animate([
+        { transform: centerTicket(position) },
+        { transform: centerTicket(target) },
+      ], { duration, easing: "cubic-bezier(0.22, 0.44, 0.36, 1)", fill: "both" });
       try {
-        await animation.finished;
+        await landing.finished;
       } finally {
-        animation.cancel();
+        landing.cancel();
       }
     }
 
@@ -537,15 +586,23 @@
       ui.stage.classList.remove("is-revealing");
       status("");
 
+      let reel;
       try {
+        reel = startReel(officialDraw);
         const state = await request("draw");
         const drawn = state.eligibleCount > 0 && Boolean(state.winner);
-        if (drawn) await spin(state);
+        if (drawn) {
+          state.preview.push(state.winner.code);
+          reel ??= startReel(state);
+          if (reel && state.eligibleCount > 1) await landReel(reel, state.preview, state.winner.code);
+        }
         showDraw(state, { animate: drawn });
       } catch {
         showDraw(officialDraw);
         ui.draw.disabled = true;
         status("Unable to confirm the result. Reload this page to check the latest draw.", true);
+      } finally {
+        reel?.animation.cancel();
       }
     });
 
