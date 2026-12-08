@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="holly-leaf">
+      <path d="M0,0 Q5,-4 12,-11 Q17,-5 24,-12 Q30,-6 36,-12 Q42,-5 48,-10 Q53,-3 62,0 Q53,3 48,10 Q42,5 36,12 Q30,6 24,12 Q17,5 12,11 Q5,4 0,0 Z" fill="#2f7d45"/>
+      <path d="M3,0 L58,0" stroke="#1d5a30" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <path id="snow-pile" d="M18,12 C22,4 34,2 44,6 C52,0 66,0 74,5 C84,-1 100,0 108,4 C122,6 134,12 138,26 C141,38 140,50 136,60 C135,66 130,66 130,60 C130,48 129,38 124,30 C119,21 112,17 104,17 C100,17 99,17 99,19 C99,28 92,28 92,20 C92,17 90,16 86,16 C78,16 70,15 64,15 C61,15 60,16 60,18 C60,24 54,24 54,18 C54,16 52,15 48,15 C38,15 28,16 18,14 C14,13 14,11 18,12 Z"/>
+  </defs>
+  <g id="holly">
+    <use href="#holly-leaf" transform="rotate(-8)"/>
+    <use href="#holly-leaf" transform="rotate(98)"/>
+    <use href="#holly-leaf" transform="rotate(45) scale(0.8)"/>
+    <circle cx="-2" cy="-4" r="7" fill="#d62b2b"/>
+    <circle cx="-8" cy="5" r="7" fill="#c21f1f"/>
+    <circle cx="4" cy="4" r="7" fill="#e03434"/>
+    <g fill="#fff" opacity=".7">
+      <circle cx="-4" cy="-6" r="2"/>
+      <circle cx="-10" cy="3" r="2"/>
+      <circle cx="2" cy="2" r="2"/>
+    </g>
+  </g>
+  <g id="snowcap">
+    <use href="#snow-pile" fill="#b9c9dd" transform="translate(0 1.5)"/>
+    <use href="#snow-pile" fill="#f5f9ff"/>
+    <path d="M30,8 C40,5 52,5 60,7 M80,5 C92,3 104,4 114,8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+    <g fill="#f5f9ff">
+      <circle cx="95.5" cy="33" r="1.9"/>
+      <circle cx="57" cy="29" r="1.5"/>
+      <circle cx="133" cy="70" r="1.6"/>
+    </g>
+  </g>
+</svg>
