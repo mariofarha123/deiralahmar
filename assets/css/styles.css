@@ -513,7 +513,8 @@ form {
   min-width: 0;
 }
 
-.field label {
+.field label,
+.rating legend {
   font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -523,9 +524,75 @@ form {
   color: var(--error);
 }
 
-.optional {
+.rating {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating legend {
+  padding: 0;
+  margin-block-end: 0.4rem;
+}
+
+.rating-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding-inline: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+}
+
+.rating-options:has(input[aria-invalid="true"]) {
+  border-color: var(--error);
+}
+
+.rating-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.8rem;
+  border-radius: calc(var(--radius) - 0.25rem);
   color: var(--muted);
-  font-weight: 400;
+}
+
+.rating-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rating-option:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.rating-star {
+  font: 1.75rem / 1 system-ui, sans-serif;
+}
+
+.rating-star::before { content: "☆"; }
+
+.rating-option:has(:checked, ~ .rating-option :checked) .rating-star::before {
+  color: var(--gold);
+  content: "★";
+}
+
+@media (hover: hover) {
+  .rating-options:has(.rating-option:hover) .rating-star::before {
+    color: var(--muted);
+    content: "☆";
+  }
+
+  .rating-options .rating-option:is(:hover, :has(~ .rating-option:hover)) .rating-star::before {
+    color: var(--gold);
+    content: "★";
+  }
 }
 
 input,

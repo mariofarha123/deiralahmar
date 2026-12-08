@@ -221,11 +221,32 @@
             <p class="field-error" id="other-town-error"></p>
           </div>
 
-          <div class="field">
-            <label for="email">Email <span class="optional">(Optional)</span></label>
-            <input id="email" name="email" type="email" placeholder="name@example.com" autocomplete="email" maxlength="254" aria-describedby="email-error">
-            <p class="field-error" id="email-error"></p>
-          </div>
+          <fieldset class="field rating">
+            <legend>Rate your experience <span class="required" aria-hidden="true">*</span></legend>
+            <div class="rating-options">
+              <label class="rating-option">
+                <input type="radio" name="rating" value="1" aria-label="1 star" aria-describedby="rating-error" required>
+                <span class="rating-star" aria-hidden="true"></span>
+              </label>
+              <label class="rating-option">
+                <input type="radio" name="rating" value="2" aria-label="2 stars" aria-describedby="rating-error" required>
+                <span class="rating-star" aria-hidden="true"></span>
+              </label>
+              <label class="rating-option">
+                <input type="radio" name="rating" value="3" aria-label="3 stars" aria-describedby="rating-error" required>
+                <span class="rating-star" aria-hidden="true"></span>
+              </label>
+              <label class="rating-option">
+                <input type="radio" name="rating" value="4" aria-label="4 stars" aria-describedby="rating-error" required>
+                <span class="rating-star" aria-hidden="true"></span>
+              </label>
+              <label class="rating-option">
+                <input type="radio" name="rating" value="5" aria-label="5 stars" aria-describedby="rating-error" required>
+                <span class="rating-star" aria-hidden="true"></span>
+              </label>
+            </div>
+            <p class="field-error" id="rating-error" aria-live="polite"></p>
+          </fieldset>
 
           <p class="form-message" id="form-message" role="alert" hidden></p>
 

@@ -1,7 +1,9 @@
 const SHEET_NAME = "Registrations";
 const CODE_HEADER = "Registration Code";
-const HEADERS = ["Name", "Phone", "Age", "Town", "Email", "Timestamp", CODE_HEADER];
-const CODE_COLUMN = HEADERS.length;
+const RATING_HEADER = "Rating";
+const HEADERS = ["Name", "Phone", "Age", "Town", "Email", "Timestamp", CODE_HEADER, RATING_HEADER];
+const CODE_COLUMN = HEADERS.indexOf(CODE_HEADER) + 1;
+const RATING_COLUMN = HEADERS.indexOf(RATING_HEADER) + 1;
 const REQUIRED_FIELDS = ["name", "phone", "age", "town"];
 const MAX_LENGTH = 254;
 const REGISTRATION_TIME_ZONE = "Asia/Beirut";
@@ -25,6 +27,10 @@ function doPost(e) {
   if (params.adminAction) return drawAdminRequest_(params);
   if (REQUIRED_FIELDS.some((field) => !params[field])) {
     return jsonResponse({ ok: false, error: "Missing required fields" });
+  }
+
+  if (!/^[1-5]$/.test(params.rating ?? "")) {
+    return jsonResponse({ ok: false, code: "INVALID_RATING", error: "Choose a rating from 1 to 5 stars." });
   }
 
   const phone = normalizePhone(params.phone);
@@ -53,9 +59,10 @@ function doPost(e) {
         asText(params.phone),
         asText(params.age),
         asText(params.town),
-        asText(params.email),
+        "", // Keep the historical Email column in place.
         timestamp,
         registrationCode,
+        Number(params.rating),
       ]);
       return jsonResponse({ ok: true, registrationCode });
     });
@@ -81,7 +88,7 @@ function withRegistrationLock(operation) {
 
 function readRegistrationHistory_(sheet) {
   const lastRow = sheet.getLastRow();
-  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, HEADERS.length).getValues();
+  const [headers, ...rows] = sheet.getRange(1, 1, lastRow, CODE_COLUMN).getValues();
   const needsCodeHeader = headers[CODE_COLUMN - 1] !== CODE_HEADER;
   if (needsCodeHeader && !sheet.getRange(1, CODE_COLUMN, lastRow).isBlank()) {
     throw new Error(`Column ${CODE_COLUMN} must be blank or headed "${CODE_HEADER}".`);
@@ -207,7 +214,18 @@ function getSheet() {
   const sheet = spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
   const maxColumns = sheet.getMaxColumns();
   if (maxColumns < HEADERS.length) sheet.insertColumnsAfter(maxColumns, HEADERS.length - maxColumns);
-  if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
+  const lastRow = sheet.getLastRow();
+  if (lastRow === 0) {
+    sheet.appendRow(HEADERS);
+  } else {
+    const ratingHeader = sheet.getRange(1, RATING_COLUMN);
+    if (ratingHeader.getValue() !== RATING_HEADER) {
+      if (!sheet.getRange(1, RATING_COLUMN, lastRow).isBlank()) {
+        throw new Error(`Column ${RATING_COLUMN} must be blank or headed "${RATING_HEADER}".`);
+      }
+      ratingHeader.setValue(RATING_HEADER);
+    }
+  }
   return sheet;
 }
 

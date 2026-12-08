@@ -432,6 +432,7 @@ function initRegistrationForm(form) {
   const section = form.closest("#register");
   const hero = document.querySelector(".hero");
   const message = document.getElementById("form-message");
+  const invalidFormMessage = "Check your details and try again.";
   const submitButton = form.querySelector('[type="submit"]');
   const otherTownField = document.getElementById("other-town-field");
   const otherTownInput = form.elements.otherTown;
@@ -442,7 +443,11 @@ function initRegistrationForm(form) {
     if (town === OTHER_TOWN) otherTownInput.focus();
   });
 
-  const fieldFor = (name) => (name === "town" ? townSelect.trigger : form.elements[name]);
+  const fieldFor = (name) => {
+    if (name === "town") return townSelect.trigger;
+    if (name === "rating") return form.elements.rating[0];
+    return form.elements[name];
+  };
 
   function toggleOtherTown(town) {
     const isOther = town === OTHER_TOWN;
@@ -474,7 +479,7 @@ function initRegistrationForm(form) {
       age: toLatinDigits(value("age")),
       town: townSelect.value,
       otherTown: value("otherTown"),
-      email: value("email"),
+      rating: value("rating"),
     };
   }
 
@@ -497,7 +502,9 @@ function initRegistrationForm(form) {
   }
 
   form.addEventListener("input", (event) => {
-    if (event.target.hasAttribute("aria-describedby")) setError(event.target);
+    const field = event.target.name === "rating" ? fieldFor("rating") : event.target;
+    if (field.hasAttribute("aria-describedby")) setError(field);
+    if (message.textContent === invalidFormMessage && !form.querySelector('[aria-invalid="true"]')) showMessage();
   });
 
   form.addEventListener("submit", async (event) => {
@@ -510,7 +517,7 @@ function initRegistrationForm(form) {
 
     const [firstInvalid] = Object.keys(errors);
     if (firstInvalid) {
-      showMessage("Check your details and try again.");
+      showMessage(invalidFormMessage);
       fieldFor(firstInvalid).focus();
       return;
     }
@@ -524,7 +531,7 @@ function initRegistrationForm(form) {
         phone: data.phone,
         age: data.age,
         town: data.town === OTHER_TOWN ? data.otherTown : data.town,
-        email: data.email,
+        rating: data.rating,
       };
 
       const { registrationCode } = await saveRegistration(registration);
@@ -533,6 +540,12 @@ function initRegistrationForm(form) {
       if (error.code === "DUPLICATE_PHONE" || error.code === "INVALID_PHONE") {
         setError(form.elements.phone, error.message);
         form.elements.phone.focus();
+        return;
+      }
+      if (error.code === "INVALID_RATING") {
+        const field = fieldFor("rating");
+        setError(field, error.message);
+        field.focus();
         return;
       }
       console.error(error);
@@ -645,7 +658,7 @@ function createTownSelect(root, onSelect) {
   };
 }
 
-function validate({ name, phone, age, town, otherTown, email }) {
+function validate({ name, phone, age, town, otherTown, rating }) {
   const errors = {};
   const phoneDigits = phone.replace(/\D/g, "").replace(/^00/, "");
 
@@ -659,7 +672,7 @@ function validate({ name, phone, age, town, otherTown, email }) {
   else if (!/^\d{1,3}$/.test(age)) errors.age = "Enter your age in whole years.";
   if (!town) errors.town = "Choose a town from the list.";
   if (town === OTHER_TOWN && !otherTown) errors.otherTown = "Enter your town name.";
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address.";
+  if (!/^[1-5]$/.test(rating)) errors.rating = "Choose a rating from 1 to 5 stars.";
 
   return errors;
 }
