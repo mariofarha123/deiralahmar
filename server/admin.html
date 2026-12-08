@@ -6,6 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Christmas Draw | Deir El Ahmar</title>
   <link rel="icon" href="/assets/logo.png">
+  <link rel="preload" as="image" href="/assets/background-mobile-poster.jpg" media="not all and (min-width: 64rem) and (min-aspect-ratio: 5/4)" fetchpriority="high">
+  <link rel="preload" as="image" href="/assets/background-poster.jpg" media="(min-width: 64rem) and (min-aspect-ratio: 5/4)" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
@@ -42,9 +44,11 @@
     }
 
     .backdrop video, .backdrop::after { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .backdrop video { object-fit: cover; opacity: 0; transition: opacity 0.5s; }
-    .backdrop video.is-playing { opacity: 1; }
+    .backdrop video { object-fit: cover; opacity: 0; transition: opacity 0.6s linear; }
+    .backdrop video.is-active { opacity: 1; }
+    .backdrop video.is-front { z-index: 1; }
     .backdrop::after {
+      z-index: 2;
       background: linear-gradient(180deg, rgb(4 11 8 / 22%), rgb(4 11 8 / 51%) 52%, rgb(4 11 8 / 85%));
       content: "";
     }
@@ -392,7 +396,11 @@
 </head>
 <body>
   <div class="backdrop" aria-hidden="true">
-    <video id="backdrop-video" muted playsinline loop preload="none">
+    <video class="bg-video is-front" muted playsinline autoplay preload="auto">
+      <source src="/assets/background-mobile.mp4" type="video/mp4" media="not all and (min-width: 64rem) and (min-aspect-ratio: 5/4)">
+      <source src="/assets/background.mp4" type="video/mp4">
+    </video>
+    <video class="bg-video" muted playsinline preload="none">
       <source src="/assets/background-mobile.mp4" type="video/mp4" media="not all and (min-width: 64rem) and (min-aspect-ratio: 5/4)">
       <source src="/assets/background.mp4" type="video/mp4">
     </video>
@@ -467,10 +475,11 @@
     </section>
   </main>
   <!-- draw-state -->
+  <script src="/assets/js/seamless-video.js"></script>
   <script>
     const ui = Object.fromEntries([
       "stage", "reel-title", "reel-track", "winning-code", "code-value",
-      "draw", "status", "backdrop-video",
+      "draw", "status",
     ].map(id => [id, document.getElementById(id)]));
 
     const SHUFFLE_DURATION = 10_000;
@@ -485,19 +494,10 @@
     let officialDraw = null;
     let waitingReel = null;
 
-    function syncBackdrop() {
-      const video = ui["backdrop-video"];
-      if (reducedMotion.matches || document.hidden) video.pause();
-      else video.play().catch(() => {});
-    }
-
-    ui["backdrop-video"].addEventListener("playing", () => ui["backdrop-video"].classList.add("is-playing"));
     reducedMotion.addEventListener("change", () => {
-      syncBackdrop();
       if (officialDraw && !ui.draw.disabled && ui.stage.dataset.phase === "ready") showDraw(officialDraw);
     });
-    document.addEventListener("visibilitychange", syncBackdrop);
-    syncBackdrop();
+    initSeamlessVideo(document.querySelectorAll(".bg-video"))?.();
 
     async function request(action) {
       const response = await fetch(`/admin/${action}`, { method: action === "state" ? "GET" : "POST" });
