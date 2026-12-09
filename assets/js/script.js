@@ -354,6 +354,8 @@ function initRegistrationForm(form) {
   const submitButton = form.querySelector('[type="submit"]');
   const otherTownField = document.getElementById("other-town-field");
   const otherTownInput = form.elements.otherTown;
+  const ratingOptions = form.querySelector(".rating-options");
+  const rating = form.elements.rating;
 
   const townSelect = createTownSelect(form.querySelector(".dropdown"), (town) => {
     setError(townSelect.trigger);
@@ -363,9 +365,28 @@ function initRegistrationForm(form) {
 
   const fieldFor = (name) => {
     if (name === "town") return townSelect.trigger;
-    if (name === "rating") return form.elements.rating[0];
+    if (name === "rating") return rating[0];
     return form.elements[name];
   };
+
+  function displayRating(value = rating.value) {
+    for (const input of rating) {
+      input.closest(".rating-option").classList.toggle("is-filled", Number(input.value) <= Number(value));
+    }
+  }
+
+  ratingOptions.addEventListener("change", () => displayRating());
+  ratingOptions.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const option = event.target.closest(".rating-option");
+    if (option) displayRating(option.querySelector("input").value);
+  });
+  ratingOptions.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") displayRating();
+  });
+  form.addEventListener("reset", () => setTimeout(() => displayRating(), 0));
+  window.addEventListener("pageshow", () => displayRating());
+  displayRating();
 
   function toggleOtherTown(town) {
     const isOther = town === OTHER_TOWN;
